@@ -56,13 +56,14 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,10);
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-const ROLE={mafia:{n:'마피아',c:'red',bg:'#3a0f15',e:'[[i:knife]]'},police:{n:'경찰',c:'blue',bg:'#0f1f3f',e:'[[i:search]]'},doctor:{n:'의사',c:'em',bg:'#0b2e24',e:'[[i:med]]'},citizen:{n:'시민',c:'gold',bg:'#2d2508',e:'[[i:user]]'}};
+const ROLE={mafia:{n:'마피아',c:'red',bg:'#3a0f15',e:'[[i:gun]]'},police:{n:'경찰',c:'blue',bg:'#0f1f3f',e:'[[i:search]]'},doctor:{n:'의사',c:'em',bg:'#0b2e24',e:'[[i:med]]'},citizen:{n:'시민',c:'gold',bg:'#2d2508',e:'[[i:user]]'}};
 const BAL={4:{mafia:1,police:1,doctor:0,citizen:2},5:{mafia:1,police:1,doctor:1,citizen:2},6:{mafia:2,police:1,doctor:1,citizen:2},7:{mafia:2,police:1,doctor:1,citizen:3},8:{mafia:2,police:1,doctor:1,citizen:4}};
 const LS={get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 const SS={get:(k,d)=>{try{return JSON.parse(sessionStorage.getItem(k))??d}catch{return d}},set:(k,v)=>{try{sessionStorage.setItem(k,JSON.stringify(v))}catch{}},del:k=>{try{sessionStorage.removeItem(k)}catch{}}};
 
 /* ================= 아이콘 (이모지 대신 직접 그린 SVG) ================= */
 const ICON_PATHS={
+ gun:'<path d="M2 7h17.5L21 8.5V11h-9.2l-1 1.4H9.6L8.3 18.5H4.6L6.2 11H2z"/><path d="M11.8 11v1.6a1.3 1.3 0 0 1-1.3 1.3h-.9"/><path d="M17 7V5.5"/>',
  knife:'<path d="M19 3 8.5 13.5l2 2L21 5c0-1-1-2-2-2z"/><path d="M8.5 13.5 4 18a1.4 1.4 0 0 0 2 2l4.5-4.5"/>',
  search:'<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
  med:'<path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z"/>',
@@ -139,6 +140,12 @@ const Audio={
     this.bgmBus=c.createGain();this.bgmBus.gain.value=this.bgmLevel();this.bgmBus.connect(hp);this.bgmBus.connect(rev);
     const sh=c.createBiquadFilter();sh.type='highpass';sh.frequency.value=90;sh.connect(comp);
     this.sfxBus=c.createGain();this.sfxBus.gain.value=0.8;this.sfxBus.connect(sh);this.sfxBus.connect(rev);
+    // 총성 전용 경로: 하드 컴프레서 → 출력 (저음 펀치 유지) + 넓은 실외 잔향
+    const gc=c.createDynamicsCompressor();gc.threshold.value=-8;gc.knee.value=2;gc.ratio.value=12;gc.attack.value=0.001;gc.release.value=0.15;gc.connect(c.destination);
+    const glen=c.sampleRate*1.8,gir=c.createBuffer(2,glen,c.sampleRate);for(let ch=0;ch<2;ch++){const x=gir.getChannelData(ch);for(let i=0;i<glen;i++)x[i]=(Math.random()*2-1)*Math.pow(1-i/glen,4)*(i<c.sampleRate*0.02?0.3:1)}
+    const grev=c.createConvolver();grev.buffer=gir;const gwet=c.createGain();gwet.gain.value=0.45;grev.connect(gwet);gwet.connect(gc);
+    this.gunBus=c.createGain();this.gunBus.gain.value=0.9;this.gunBus.connect(gc);this.gunBus.connect(grev);
+    const ws=c.createWaveShaper();const cv=new Float32Array(1024);for(let i=0;i<1024;i++){const x=i/511.5-1;cv[i]=Math.tanh(x*4)}ws.curve=cv;this.gunCurve=cv;
   },
   setVol(v){this.bgmVol=v;LS.set('bgmVol',v);if(this.bgmBus)this.bgmBus.gain.setTargetAtTime(this.bgmLevel(),this.ctx.currentTime,0.1)},
   setDuck(on){this.duck=on?0.35:1;if(this.bgmBus)this.bgmBus.gain.setTargetAtTime(this.bgmLevel(),this.ctx.currentTime,on?0.15:0.6)},
@@ -225,23 +232,24 @@ const Audio={
       [293.66,349.23,440].forEach(f=>this.pad(d,t+3.4,f,3,.06));return}
     if(type==='fanfare'){[[523.25,0],[659.25,.18],[783.99,.36],[1046.5,.54],[783.99,.9],[1046.5,1.08],[1318.5,1.26]].forEach(([f,o])=>{this.pluck(d,t+o,f,.9,.12,'triangle');this.pluck(d,t+o,f*2,.6,.04)});[523.25,659.25,783.99].forEach(f=>this.pad(d,t+1.26,f,2.2,.06));[1568,2093,2637].forEach((f,i)=>this.bell(d,t+1.5+i*.12,f,.06,2))}
     if(type==='gun'||type==='execute'){
-      // 총성: 고역 크랙 + 중역 폭발 노이즈 + 짧은 바디 + 골목 메아리
-      const nb=this.noise(1.5);
-      const crack=c.createBufferSource();crack.buffer=nb;const hp=c.createBiquadFilter();hp.type='highpass';hp.frequency.value=2500;
-      const cg=c.createGain();cg.gain.setValueAtTime(0,t);cg.gain.linearRampToValueAtTime(1.1,t+0.001);cg.gain.exponentialRampToValueAtTime(0.001,t+0.06);
-      crack.connect(hp);hp.connect(cg);cg.connect(d);crack.start(t);crack.stop(t+0.1);
-      const boom=c.createBufferSource();boom.buffer=nb;const bp=c.createBiquadFilter();bp.type='lowpass';bp.frequency.setValueAtTime(5000,t);bp.frequency.exponentialRampToValueAtTime(300,t+0.4);
-      const bg=c.createGain();bg.gain.setValueAtTime(0,t);bg.gain.linearRampToValueAtTime(0.9,t+0.003);bg.gain.exponentialRampToValueAtTime(0.001,t+0.7);
-      const dl=c.createDelay();dl.delayTime.value=0.23;const fbk=c.createGain();fbk.gain.value=0.32;const dlp=c.createBiquadFilter();dlp.type='lowpass';dlp.frequency.value=1400;const dg=c.createGain();dg.gain.value=0.5;
-      boom.connect(bp);bp.connect(bg);bg.connect(d);bg.connect(dl);dl.connect(dlp);dlp.connect(fbk);fbk.connect(dl);dlp.connect(dg);dg.connect(d);
-      boom.start(t);boom.stop(t+1.2);
-      const o=c.createOscillator();o.type='sine';o.frequency.setValueAtTime(180,t);o.frequency.exponentialRampToValueAtTime(70,t+0.25);
-      const og=c.createGain();og.gain.setValueAtTime(0.9,t);og.gain.exponentialRampToValueAtTime(0.001,t+0.3);o.connect(og);og.connect(d);o.start(t);o.stop(t+0.35);
+      // 실제 권총 소리 구조: ①머즐 블라스트(초단 고역 충격) ②폭발 바디(왜곡된 광대역) ③저음 킥 ④실외 반사음
+      const g=this.gunBus,nb=this.noise(2);
+      const env=(node,peak,dec,at=t)=>{node.gain.setValueAtTime(0,at);node.gain.linearRampToValueAtTime(peak,at+0.0008);node.gain.exponentialRampToValueAtTime(0.0005,at+dec)};
+      // ① 크랙
+      {const n=c.createBufferSource();n.buffer=nb;const f=c.createBiquadFilter();f.type='highpass';f.frequency.value=1800;const v=c.createGain();env(v,1.0,0.07);n.connect(f);f.connect(v);v.connect(g);n.start(t);n.stop(t+0.1)}
+      // ② 바디: 로우패스가 빠르게 닫히며 '쾅' → 왜곡으로 거칠게
+      {const n=c.createBufferSource();n.buffer=nb;const f=c.createBiquadFilter();f.type='lowpass';f.Q.value=0.7;f.frequency.setValueAtTime(9000,t);f.frequency.exponentialRampToValueAtTime(500,t+0.18);
+       const pre=c.createGain();pre.gain.value=2.2;const v=c.createGain();env(v,0.85,0.45);n.connect(f);f.connect(pre);const sh=c.createWaveShaper();sh.curve=this.gunCurve;sh.oversample='4x';pre.connect(sh);sh.connect(v);v.connect(g);n.start(t);n.stop(t+0.6)}
+      // ③ 저음 킥 (가슴을 치는 펀치)
+      {const o=c.createOscillator();o.type='sine';o.frequency.setValueAtTime(160,t);o.frequency.exponentialRampToValueAtTime(42,t+0.14);const v=c.createGain();env(v,1.0,0.28);o.connect(v);v.connect(g);o.start(t);o.stop(t+0.32)}
+      // ④ 건물 벽에 맞고 돌아오는 반사음 2번
+      [[0.11,0.28],[0.31,0.14]].forEach(([dt,amp])=>{const n=c.createBufferSource();n.buffer=nb;const f=c.createBiquadFilter();f.type='bandpass';f.frequency.value=900;f.Q.value=0.6;
+        const v=c.createGain();env(v,amp,0.5,t+dt);n.connect(f);f.connect(v);v.connect(g);n.start(t+dt);n.stop(t+dt+0.6)});
       // 탄피 떨어지는 소리
-      [0.55,0.68,0.76].forEach((x,i)=>this.pluck(d,t+x,3200+i*420,0.12,0.05*(1-i*.25)));
+      [0.62,0.74,0.81].forEach((x,i)=>this.pluck(d,t+x,3400+i*380,0.1,0.045*(1-i*.25)));
       // 이어지는 느린 심장박동 (점점 작아짐)
-      [1.4,2.4,3.6].forEach((x,i)=>[0,.2].forEach((y,k)=>{const os=c.createOscillator();os.type='sine';const g=c.createGain();const tt=t+x+y;
-        os.frequency.setValueAtTime(140,tt);os.frequency.exponentialRampToValueAtTime(90,tt+.15);g.gain.setValueAtTime(0,tt);g.gain.linearRampToValueAtTime((k?.22:.32)*(1-i*.3),tt+.01);g.gain.exponentialRampToValueAtTime(.001,tt+.25);os.connect(g);g.connect(d);os.start(tt);os.stop(tt+.3)}));
+      [1.5,2.5,3.7].forEach((x,i)=>[0,.2].forEach((y,k)=>{const os=c.createOscillator();os.type='sine';const gg=c.createGain();const tt=t+x+y;
+        os.frequency.setValueAtTime(140,tt);os.frequency.exponentialRampToValueAtTime(90,tt+.15);gg.gain.setValueAtTime(0,tt);gg.gain.linearRampToValueAtTime((k?.22:.32)*(1-i*.3),tt+.01);gg.gain.exponentialRampToValueAtTime(.001,tt+.25);os.connect(gg);gg.connect(d);os.start(tt);os.stop(tt+.3)}));
     }
     if(type==='save'){
       // 치료: 위로 쓸어올리는 바람 + 반짝이는 종소리 + 따뜻한 화음
