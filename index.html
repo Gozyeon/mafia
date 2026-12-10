@@ -325,6 +325,32 @@ function commit(){
     Object.keys(G.errors).forEach(id=>{if(!upd.priv[id])upd.priv[id]={error:G.errors[id]}});
     fb.ref('rooms/'+G.pin).update(JSON.parse(JSON.stringify(upd)));
   },60)}
+  if(H.mode==='p2p'){clearTimeout(pushT);pushT=setTimeout(()=>{
+    const pub=pubState();
+    Object.entries(H.conns).forEach(([pid,c])=>{if(!c.open)return;const p=P(pid);
+      try{c.send(JSON.parse(JSON.stringify({pub,me:p?privState(p):{error:G.errors[pid]||null}})))}catch{}});
+  },60)}
+}
+/* --- P2P (PeerJS 공용 서버 · 계정/설정 불필요) --- */
+const PEER_PREFIX='bu-room-mafia-';
+async function loadPeer(){if(!window.Peer)await loadScript('https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js')}
+async function goP2P(retry=0){
+  try{await loadPeer()}catch{H.p2pState='P2P 라이브러리 로드 실패';renderHost();return}
+  if(H.peer){try{H.peer.destroy()}catch{}}
+  H.conns=H.conns||{};H.p2pState='연결 중...';
+  const peer=H.peer=new Peer(PEER_PREFIX+G.pin);
+  peer.on('open',()=>{H.mode='p2p';H.p2pState='online';commit()});
+  peer.on('connection',c=>{
+    c.on('data',m=>{if(!m||!m.pid)return;H.conns[m.pid]=c;handleMsg(m);if(m.type==='join')commit()});
+    c.on('close',()=>{for(const k in H.conns)if(H.conns[k]===c)delete H.conns[k]});
+  });
+  peer.on('disconnected',()=>{setTimeout(()=>{try{peer.reconnect()}catch{}},1500)});
+  peer.on('error',e=>{
+    if(e.type==='unavailable-id'){
+      if(G.phase==='lobby'&&!G.players.some(p=>!p.bot)){G.pin=String(Math.floor(1000+Math.random()*9000));goP2P()}
+      else if(retry<15){H.p2pState='방 복구 중...';renderHost();setTimeout(()=>goP2P(retry+1),3000)}
+    }else{H.p2pState='연결 오류: '+e.type;renderHost();if(['network','server-error','socket-error','socket-closed'].includes(e.type))setTimeout(()=>goP2P(retry+1),3000)}
+  });
 }
 async function goFirebase(){
   const cfg=getCfg();if(!cfg)return alert('설정에서 Firebase Config를 먼저 저장해주세요.');
@@ -334,7 +360,7 @@ async function goFirebase(){
   ref.on('child_added',s=>{handleMsg(s.val()||{});s.ref.remove()});
   commit();
 }
-function inviteLink(){const cfg=getCfg();return location.origin+location.pathname+'?room='+G.pin+(H.mode==='firebase'&&cfg?'#cfg='+cfgToHash(cfg):'')}
+function inviteLink(){const cfg=getCfg();return JOIN_URL()+'?room='+G.pin+(H.mode==='firebase'&&cfg?'#cfg='+cfgToHash(cfg):'')}
 
 /* ================= 호스트 렌더 ================= */
 const PHASE_LABEL={lobby:'🛋️ 대기실',roles:'🃏 직업 확인',night:'🌙 밤',day:'☀️ 아침',discuss:'☀️ 낮 · 토론',vote:'🗳️ 투표',voteResult:'📊 투표 결과',end:'🏁 게임 종료'};
@@ -346,12 +372,12 @@ function renderHost(){
   <div class="max-w-[1400px] mx-auto p-4 md:p-6">
     <header class="flex flex-wrap items-center gap-3 mb-5">
       <h1 class="text-2xl font-black"><span class="red">MAFIA</span> <span class="gold">AI 사회자</span></h1>
-      <span class="tab">${H.mode==='firebase'?'🔥 Firebase 실시간':'🧪 로컬/시뮬레이션'}</span>
+      <span class="tab">${H.mode==='firebase'?'🔥 Firebase 실시간':H.mode==='p2p'?'🌐 온라인 (폰 입장 가능)':'🧪 로컬 · '+esc(H.p2pState||'오프라인')}</span>
       <div class="ml-auto flex gap-2">
         ${H.audioOn?'':`<button class="btn btn-gold" onclick="enableAudio()">🔊 오디오 켜기</button>`}
-        ${H.mode==='local'?`<button class="btn" onclick="goFirebase()">🔥 Firebase 모드</button>`:''}
+        ${H.mode!=='firebase'&&getCfg()?`<button class="btn" onclick="goFirebase()">🔥 Firebase 모드</button>`:''}
         <button class="btn" onclick="H.showSettings=!H.showSettings;renderHost()">⚙️ 설정</button>
-        <button class="btn" onclick="if(confirm('새 방을 만들까요? 현재 게임은 사라집니다.')){clearLater();G=newGame();renderHost();commit()}">새 방</button>
+        <button class="btn" onclick="if(confirm('새 방을 만들까요? 현재 게임은 사라집니다.')){clearLater();G=newGame();H.conns={};renderHost();commit();if(H.mode!=='firebase')goP2P()}">새 방</button>
       </div>
     </header>
     ${H.showSettings?settingsHTML():''}
@@ -416,11 +442,11 @@ function virtualHTML(){
   </div>
   <div class="flex flex-wrap gap-1 mb-3">${ps.map(p=>`<button class="tab ${H.vtab===p.id?'on':''}" onclick="H.vtab='${p.id}';renderHost()">${esc(p.name)}</button>`).join('')}</div>
   <div class="phone mx-auto" id="vphone"></div>
-  <p class="text-xs opacity-50 mt-2">${H.mode==='firebase'?'봇(가상 플레이어)은 호스트가 대신 조작합니다. 실제 폰 사용자는 자신의 폰에서만 조작하세요.':'로컬 모드: 탭을 바꿔가며 혼자 전체 흐름을 테스트할 수 있습니다.'}</p>`;
+  <p class="text-xs opacity-50 mt-2">${H.mode!=='local'?'봇(가상 플레이어)은 호스트가 대신 조작합니다. 실제 폰 사용자는 자신의 폰에서만 조작하세요.':'로컬 모드: 탭을 바꿔가며 혼자 전체 흐름을 테스트할 수 있습니다.'}</p>`;
 }
 function afterHostRender(){
   const el=$('#vphone');if(!el||!H.vtab)return;const p=P(H.vtab);
-  if(H.mode==='firebase'&&!p.bot){el.innerHTML='<div class="opacity-60 text-center mt-20">실제 폰 플레이어입니다.<br>화면은 본인 폰에서만 보입니다.</div>';return}
+  if(H.mode!=='local'&&!p.bot){el.innerHTML='<div class="opacity-60 text-center mt-20">실제 폰 플레이어입니다.<br>화면은 본인 폰에서만 보입니다.</div>';return}
   renderController(el,p.id,pubState(),privState(p),m=>handleMsg({...m,pid:p.id}));
 }
 const _rh=renderHost;renderHost=function(){_rh();afterHostRender()};
@@ -512,7 +538,7 @@ async function playerMain(){
   };
   const connect=async()=>{
     const cfg=getCfg();
-    if(!cfg){showJoin('서버 설정이 없습니다. 노트북의 초대 링크(PIN 클릭 → 복사)로 접속하거나, 진행자에게 config.js 설정을 요청하세요.');return}
+    if(!cfg)return connectP2P();
     try{await initFirebase(cfg)}catch{showJoin('서버 연결 실패');return}
     const base=fb.ref('rooms/'+sess.room);
     const send=m=>base.child('inbox').push({...m,pid:sess.pid});
@@ -524,6 +550,27 @@ async function playerMain(){
     base.child('priv/'+sess.pid).on('value',s=>{me=s.val()||{};draw()});
     setInterval(()=>{if(pub?.timerEnd)draw()},1000);
   };
+  const connectP2P=async()=>{
+    const el=$('#app');el.innerHTML='<div class="max-w-md mx-auto p-4" id="ctl"><div class="text-center mt-20 opacity-70">방에 연결하는 중...</div></div>';
+    try{await loadPeer()}catch{showJoin('연결 라이브러리를 불러오지 못했습니다. 인터넷을 확인하세요.');return}
+    let pub=null,me={},conn=null,fails=0,peer=new Peer();
+    const send=m=>{if(conn&&conn.open)conn.send({...m,pid:sess.pid})};
+    const draw=()=>{if(me?.error&&!pub?.players?.some(p=>p.id===sess.pid)){SS.del('mafiaPlayer');try{peer.destroy()}catch{};showJoin(me.error);return}
+      if(pub)renderController($('#ctl'),sess.pid,pub,me,send)};
+    const open=()=>{
+      conn=peer.connect(PEER_PREFIX+sess.room,{reliable:true});
+      conn.on('open',()=>{fails=0;send({type:'join',name:sess.name})});
+      conn.on('data',d=>{if(!d)return;pub=d.pub;me=d.me||{};pub.players=pub.players||[];draw()});
+      conn.on('close',()=>setTimeout(open,1500));
+    };
+    peer.on('open',open);
+    peer.on('disconnected',()=>{try{peer.reconnect()}catch{}});
+    peer.on('error',e=>{if(e.type==='peer-unavailable'){fails++;
+        if(!pub&&fails>=3){SS.del('mafiaPlayer');try{peer.destroy()}catch{};showJoin('방을 찾을 수 없습니다. PIN을 확인하세요.');return}
+        $('#ctl').insertAdjacentHTML('afterbegin','');setTimeout(open,2000)}});
+    setInterval(()=>{if(pub?.timerEnd)draw()},1000);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!conn||!conn.open)){if(peer.disconnected)try{peer.reconnect()}catch{};open()}});
+  };
   if(sess)connect();else showJoin();
 }
 
@@ -533,7 +580,7 @@ else{
   const saved=SS.get('mafiaHost',null);
   G=saved?.G||newGame();
   renderHost();
-  if(saved?.mode==='firebase')goFirebase();
+  if(saved?.mode==='firebase')goFirebase();else goP2P();
   H.tick=setInterval(()=>{
     if(!G?.timerEnd)return;const left=G.timerEnd-Date.now();
     const el=$('#timer');if(el){const t=Math.max(0,Math.ceil(left/1000));el.textContent=`${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`;el.className='text-3xl font-black ml-auto '+(t<=30?'red':'gold')}

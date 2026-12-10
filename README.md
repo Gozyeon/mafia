@@ -9,4 +9,4 @@
 ## 주소
 - 진행자(노트북): https://bu-room.github.io/mafia/
 - 플레이어(폰) 입장: https://bu-room.github.io/mafia/join/
-- 고정 입장 주소로 바로 연결되게 하려면 `config.js`에 Firebase 웹 설정을 넣으세요.
+- 별도 설정 없이 P2P(PeerJS 공용 서버)로 연결됩니다. Firebase를 쓰려면 `config.js`에 웹 설정을 넣으세요.
