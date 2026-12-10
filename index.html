@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>마피아 진행자</title>
 <script src="https://cdn.tailwindcss.com"></script>
+<script src="config.js"></script>
 <style>
   :root{--bg:#070b16;--card:#0f1629;--line:#1e2a47;--red:#e23b4a;--blue:#3b82f6;--em:#10b981;--gold:#f5c451}
   body{background:radial-gradient(ellipse at top,#101a33 0%,var(--bg) 60%);color:#e6e9f2;font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif;min-height:100vh}
@@ -37,7 +38,9 @@ const BAL={4:{mafia:1,police:1,doctor:0,citizen:2},5:{mafia:1,police:1,doctor:1,
 const LS={get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 const SS={get:(k,d)=>{try{return JSON.parse(sessionStorage.getItem(k))??d}catch{return d}},set:(k,v)=>{try{sessionStorage.setItem(k,JSON.stringify(v))}catch{}},del:k=>{try{sessionStorage.removeItem(k)}catch{}}};
 const params=new URLSearchParams(location.search);
-const IS_PLAYER=params.has('room')||!!SS.get('mafiaPlayer',null);
+const IS_PLAYER=params.has('room')||params.has('play')||!!SS.get('mafiaPlayer',null);
+const getCfg=()=>LS.get('fbConfig',null)||window.FIREBASE_CONFIG||null;
+const JOIN_URL=()=>location.origin+location.pathname.replace(/index\.html$/,'')+'join/';
 
 /* ================= Firebase ================= */
 let fb=null;
@@ -324,14 +327,14 @@ function commit(){
   },60)}
 }
 async function goFirebase(){
-  const cfg=LS.get('fbConfig',null);if(!cfg)return alert('설정에서 Firebase Config를 먼저 저장해주세요.');
+  const cfg=getCfg();if(!cfg)return alert('설정에서 Firebase Config를 먼저 저장해주세요.');
   try{await initFirebase(cfg)}catch(e){return alert('Firebase 로드 실패: '+e.message)}
   H.mode='firebase';
   const ref=fb.ref('rooms/'+G.pin+'/inbox');
   ref.on('child_added',s=>{handleMsg(s.val()||{});s.ref.remove()});
   commit();
 }
-function inviteLink(){const cfg=LS.get('fbConfig',null);return location.origin+location.pathname+'?room='+G.pin+(H.mode==='firebase'&&cfg?'#cfg='+cfgToHash(cfg):'')}
+function inviteLink(){const cfg=getCfg();return location.origin+location.pathname+'?room='+G.pin+(H.mode==='firebase'&&cfg?'#cfg='+cfgToHash(cfg):'')}
 
 /* ================= 호스트 렌더 ================= */
 const PHASE_LABEL={lobby:'🛋️ 대기실',roles:'🃏 직업 확인',night:'🌙 밤',day:'☀️ 아침',discuss:'☀️ 낮 · 토론',vote:'🗳️ 투표',voteResult:'📊 투표 결과',end:'🏁 게임 종료'};
@@ -359,6 +362,7 @@ function renderHost(){
             <div class="text-sm opacity-70">입장 PIN</div>
             <div class="text-6xl font-black gold tracking-widest my-2">${G.pin}</div>
             <small class="opacity-60">클릭하면 초대 링크 복사</small>
+            <div class="mt-3 text-xs opacity-80">폰 입장 주소<br><b class="gold text-sm break-all">${esc(JOIN_URL().replace(/^https?:\/\//,''))}</b></div>
           </div>
           <div class="card p-5 flex flex-col justify-center">
             <div class="flex items-center gap-3 flex-wrap">
@@ -507,8 +511,8 @@ async function playerMain(){
       SS.set('mafiaPlayer',{room,name,pid:sess?.pid||uid()});sess=SS.get('mafiaPlayer');connect()};
   };
   const connect=async()=>{
-    const cfg=LS.get('fbConfig',null);
-    if(!cfg){showJoin('Firebase 설정이 없습니다. 노트북의 초대 링크(PIN 클릭 → 복사)로 접속해주세요.');return}
+    const cfg=getCfg();
+    if(!cfg){showJoin('서버 설정이 없습니다. 노트북의 초대 링크(PIN 클릭 → 복사)로 접속하거나, 진행자에게 config.js 설정을 요청하세요.');return}
     try{await initFirebase(cfg)}catch{showJoin('서버 연결 실패');return}
     const base=fb.ref('rooms/'+sess.room);
     const send=m=>base.child('inbox').push({...m,pid:sess.pid});
