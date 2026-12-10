@@ -22,6 +22,8 @@
   .dead{opacity:.4;text-decoration:line-through}
   .tab{padding:.35rem .7rem;border-radius:10px;background:#141d35;border:1px solid var(--line);font-size:.85rem}
   .tab.on{background:var(--gold);color:#1a1300}
+  .ic{width:1.1em;height:1.1em;display:inline-block;vertical-align:-.18em}
+  .text-4xl .ic{width:1em;height:1em}
   .rolecard{border-radius:16px;padding:1rem;text-align:center;cursor:pointer;user-select:none}
 </style>
 </head>
@@ -33,10 +35,49 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,10);
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-const ROLE={mafia:{n:'마피아',c:'red',bg:'#3a0f15',e:'🔪'},police:{n:'경찰',c:'blue',bg:'#0f1f3f',e:'🔍'},doctor:{n:'의사',c:'em',bg:'#0b2e24',e:'💉'},citizen:{n:'시민',c:'gold',bg:'#2d2508',e:'🙂'}};
+const ROLE={mafia:{n:'마피아',c:'red',bg:'#3a0f15',e:'[[i:knife]]'},police:{n:'경찰',c:'blue',bg:'#0f1f3f',e:'[[i:search]]'},doctor:{n:'의사',c:'em',bg:'#0b2e24',e:'[[i:med]]'},citizen:{n:'시민',c:'gold',bg:'#2d2508',e:'[[i:user]]'}};
 const BAL={4:{mafia:1,police:1,doctor:0,citizen:2},5:{mafia:1,police:1,doctor:1,citizen:2},6:{mafia:2,police:1,doctor:1,citizen:2},7:{mafia:2,police:1,doctor:1,citizen:3},8:{mafia:2,police:1,doctor:1,citizen:4}};
 const LS={get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 const SS={get:(k,d)=>{try{return JSON.parse(sessionStorage.getItem(k))??d}catch{return d}},set:(k,v)=>{try{sessionStorage.setItem(k,JSON.stringify(v))}catch{}},del:k=>{try{sessionStorage.removeItem(k)}catch{}}};
+
+/* ================= 아이콘 (이모지 대신 직접 그린 SVG) ================= */
+const ICON_PATHS={
+ knife:'<path d="M19 3 8.5 13.5l2 2L21 5c0-1-1-2-2-2z"/><path d="M8.5 13.5 4 18a1.4 1.4 0 0 0 2 2l4.5-4.5"/>',
+ search:'<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+ med:'<path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z"/>',
+ user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
+ skull:'<path d="M12 3a8 8 0 0 0-8 8c0 3 1.5 4.5 3 5.5V20h10v-3.5c1.5-1 3-2.5 3-5.5a8 8 0 0 0-8-8z"/><circle cx="9" cy="11" r="1.5"/><circle cx="15" cy="11" r="1.5"/><path d="M10 20v-2M14 20v-2"/>',
+ home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
+ card:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M12 8l3 4-3 4-3-4z"/>',
+ moon:'<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+ sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+ ballot:'<rect x="3" y="12" width="18" height="9" rx="1"/><path d="M7 12V4h10v8M9.5 8l2 2 3.5-3.5M8 16h8"/>',
+ chart:'<path d="M4 20V11M10 20V5M16 20v-7M3 20h18"/>',
+ flag:'<path d="M5 21V4M5 4h12l-2.5 4 2.5 4H5"/>',
+ db:'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+ globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9s1-6.5 3.5-9z"/>',
+ flask:'<path d="M9 3h6M10 3v6L4.5 19A1.5 1.5 0 0 0 6 21h12a1.5 1.5 0 0 0 1.5-2L14 9V3M7 15h10"/>',
+ speaker:'<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>',
+ gear:'<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
+ mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/>',
+ check:'<path d="M5 12l5 5L20 7"/>',
+ clock:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M10 2h4"/>',
+ trophy:'<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 21h8M9 17h6"/>',
+ refresh:'<path d="M20 11A8 8 0 0 0 5.5 6.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"/>',
+ skip:'<path d="M4 5l8 7-8 7zM12 5l8 7-8 7z"/>',
+ phone:'<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',
+ bot:'<rect x="4" y="8" width="16" height="12" rx="2"/><circle cx="12" cy="4" r="1"/><path d="M12 5v3M9 13v1M15 13v1M9 17h6"/>',
+ music:'<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
+ ghost:'<path d="M5 21V10a7 7 0 0 1 14 0v11l-2.5-2-2.5 2-2-2-2 2-2.5-2z"/><circle cx="9.5" cy="10" r="1"/><circle cx="14.5" cy="10" r="1"/>'
+};
+const iconSvg=n=>`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[n]||''}</svg>`;
+function applyIcons(root){
+  const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.nodeValue.includes('[[i:')?1:2});
+  const list=[];while(w.nextNode())list.push(w.currentNode);
+  list.forEach(t=>{const span=document.createElement('span');span.className='icw';
+    span.innerHTML=esc(t.nodeValue).replace(/\[\[i:(\w+)\]\]/g,(_,n)=>iconSvg(n));t.replaceWith(...span.childNodes)});
+}
+new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType===1)applyIcons(n);else if(n.nodeType===3&&n.nodeValue.includes('[[i:')&&n.parentNode)applyIcons(n.parentNode)}))).observe(document.documentElement,{childList:true,subtree:true});
 const params=new URLSearchParams(location.search);
 const IS_PLAYER=params.has('room')||params.has('play')||!!SS.get('mafiaPlayer',null);
 const getCfg=()=>LS.get('fbConfig',null)||window.FIREBASE_CONFIG||null;
@@ -363,7 +404,7 @@ async function goFirebase(){
 function inviteLink(){const cfg=getCfg();return JOIN_URL()+'?room='+G.pin+(H.mode==='firebase'&&cfg?'#cfg='+cfgToHash(cfg):'')}
 
 /* ================= 호스트 렌더 ================= */
-const PHASE_LABEL={lobby:'🛋️ 대기실',roles:'🃏 직업 확인',night:'🌙 밤',day:'☀️ 아침',discuss:'☀️ 낮 · 토론',vote:'🗳️ 투표',voteResult:'📊 투표 결과',end:'🏁 게임 종료'};
+const PHASE_LABEL={lobby:'[[i:home]] 대기실',roles:'[[i:card]] 직업 확인',night:'[[i:moon]] 밤',day:'[[i:sun]] 아침',discuss:'[[i:sun]] 낮 · 토론',vote:'[[i:ballot]] 투표',voteResult:'[[i:chart]] 투표 결과',end:'[[i:flag]] 게임 종료'};
 function renderHost(){
   if(IS_PLAYER||!G)return;
   const pub=pubState();const t=G.timerEnd?Math.max(0,Math.ceil((G.timerEnd-Date.now())/1000)):null;
@@ -372,11 +413,11 @@ function renderHost(){
   <div class="max-w-[1400px] mx-auto p-4 md:p-6">
     <header class="flex flex-wrap items-center gap-3 mb-5">
       <h1 class="text-2xl font-black"><span class="red">MAFIA</span> <span class="gold">AI 사회자</span></h1>
-      <span class="tab">${H.mode==='firebase'?'🔥 Firebase 실시간':H.mode==='p2p'?'🌐 온라인 (폰 입장 가능)':'🧪 로컬 · '+esc(H.p2pState||'오프라인')}</span>
+      <span class="tab">${H.mode==='firebase'?'[[i:db]] Firebase 실시간':H.mode==='p2p'?'[[i:globe]] 온라인 (폰 입장 가능)':'[[i:flask]] 로컬 · '+esc(H.p2pState||'오프라인')}</span>
       <div class="ml-auto flex gap-2">
-        ${H.audioOn?'':`<button class="btn btn-gold" onclick="enableAudio()">🔊 오디오 켜기</button>`}
-        ${H.mode!=='firebase'&&getCfg()?`<button class="btn" onclick="goFirebase()">🔥 Firebase 모드</button>`:''}
-        <button class="btn" onclick="H.showSettings=!H.showSettings;renderHost()">⚙️ 설정</button>
+        ${H.audioOn?'':`<button class="btn btn-gold" onclick="enableAudio()">[[i:speaker]] 오디오 켜기</button>`}
+        ${H.mode!=='firebase'&&getCfg()?`<button class="btn" onclick="goFirebase()">[[i:db]] Firebase 모드</button>`:''}
+        <button class="btn" onclick="H.showSettings=!H.showSettings;renderHost()">[[i:gear]] 설정</button>
         <button class="btn" onclick="if(confirm('새 방을 만들까요? 현재 게임은 사라집니다.')){clearLater();G=newGame();H.conns={};renderHost();commit();if(H.mode!=='firebase')goP2P()}">새 방</button>
       </div>
     </header>
@@ -384,7 +425,7 @@ function renderHost(){
     <div class="grid lg:grid-cols-[1fr_340px] gap-5">
       <div class="space-y-5">
         <div class="grid md:grid-cols-[220px_1fr] gap-5">
-          <div class="card p-5 text-center cursor-pointer" onclick="navigator.clipboard.writeText(inviteLink()).then(()=>{this.querySelector('small').textContent='✅ 초대 링크 복사됨'})">
+          <div class="card p-5 text-center cursor-pointer" onclick="navigator.clipboard.writeText(inviteLink()).then(()=>{this.querySelector('small').textContent='[[i:check]] 초대 링크 복사됨'})">
             <div class="text-sm opacity-70">입장 PIN</div>
             <div class="text-6xl font-black gold tracking-widest my-2">${G.pin}</div>
             <small class="opacity-60">클릭하면 초대 링크 복사</small>
@@ -399,17 +440,17 @@ function renderHost(){
               <div class="h-3 rounded-full bg-[#1a2440] overflow-hidden"><div class="h-full" style="width:${pub.doneCount/pub.aliveCount*100}%;background:var(--gold)"></div></div></div>`:''}
           </div>
         </div>
-        <div class="card p-5 border-l-4" style="border-left-color:var(--gold)"><div class="text-xs gold mb-1">🎙️ AI 사회자</div><div class="caption font-bold">${esc(G.caption)}</div></div>
+        <div class="card p-5 border-l-4" style="border-left-color:var(--gold)"><div class="text-xs gold mb-1">[[i:mic]] AI 사회자</div><div class="caption font-bold">${esc(G.caption)}</div></div>
         <div class="card p-5">
           <div class="flex mb-3"><b>플레이어 (${G.players.length}명 · 생존 ${pub.aliveCount})</b></div>
           <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
             ${G.players.map(p=>`<div class="p-3 rounded-xl border ${p.alive?'border-[#2a3a63] bg-[#121b33]':'border-[#3a1a20] bg-[#1a0d12]'}">
-              <div class="font-bold text-lg ${p.alive?'':'dead'}">${p.alive?'🙂':'💀'} ${esc(p.name)}</div>
+              <div class="font-bold text-lg ${p.alive?'':'dead'}">${p.alive?'[[i:user]]':'[[i:skull]]'} ${esc(p.name)}</div>
               <div class="text-xs opacity-70">${G.phase==='end'?`<span class="${ROLE[p.role].c}">${ROLE[p.role].e} ${ROLE[p.role].n}</span>`:p.alive?'생존':'사망'}${p.bot?' · 봇':''}
-              ${G.phase==='vote'&&p.alive?(p.id in G.votes?' · ✅':' · ⏳'):''}${G.phase==='night'&&p.alive?(G.done[p.id]?' · ✅':' · ⏳'):''}</div></div>`).join('')||'<div class="opacity-50 col-span-4">아직 입장한 플레이어가 없습니다.</div>'}
+              ${G.phase==='vote'&&p.alive?(p.id in G.votes?' · [[i:check]]':' · [[i:clock]]'):''}${G.phase==='night'&&p.alive?(G.done[p.id]?' · [[i:check]]':' · [[i:clock]]'):''}</div></div>`).join('')||'<div class="opacity-50 col-span-4">아직 입장한 플레이어가 없습니다.</div>'}
           </div>
           ${G.phase==='voteResult'&&G.tally?`<div class="mt-4"><b>득표 현황</b><div class="mt-2 space-y-1">${Object.entries(G.tally.t).sort((a,b)=>b[1]-a[1]).map(([id,n])=>`<div class="flex gap-2 items-center"><span class="w-24">${esc(P(id).name)}</span><div class="h-4 rounded" style="width:${n*40}px;background:var(--red)"></div><b>${n}표</b></div>`).join('')}<div class="opacity-70 text-sm">기권 ${G.tally.abst}표</div></div></div>`:''}
-          ${G.phase==='end'?`<div class="mt-5 text-center text-3xl font-black ${G.winner==='citizen'?'gold':'red'}">${G.winner==='citizen'?'🏆 시민 팀 승리!':'🔪 마피아 팀 승리!'}</div>`:''}
+          ${G.phase==='end'?`<div class="mt-5 text-center text-3xl font-black ${G.winner==='citizen'?'gold':'red'}">${G.winner==='citizen'?'[[i:trophy]] 시민 팀 승리!':'[[i:knife]] 마피아 팀 승리!'}</div>`:''}
         </div>
         <div class="card p-5 flex flex-wrap gap-2 items-center">${controlsHTML(total)}</div>
       </div>
@@ -426,19 +467,19 @@ function controlsHTML(total){
     <label class="w-full text-sm flex items-center gap-2"><input type="checkbox" ${G.noDoubleSelf?'checked':''} onchange="G.noDoubleSelf=this.checked;commit()"> 의사 2연속 자기 치료 금지</label>
     <button class="btn btn-red text-lg" ${G.players.length<4?'disabled':''} onclick="if(Object.values(G.roles).reduce((a,b)=>a+b,0)!==G.players.length)G.roles={...(BAL[G.players.length]||G.roles)};startGame()">▶ 게임 시작</button>
     <span class="text-xs opacity-60">인원과 직업 합계가 다르면 현재 인원의 추천 밸런스로 자동 맞춥니다.</span>`;
-  if(G.phase==='end')return `<button class="btn btn-gold text-lg" onclick="restartSame()">🔁 같은 멤버로 직업만 섞어서 재시작</button>`;
+  if(G.phase==='end')return `<button class="btn btn-gold text-lg" onclick="restartSame()">[[i:refresh]] 같은 멤버로 직업만 섞어서 재시작</button>`;
   let h='';
-  if(G.phase==='discuss')h+=`<button class="btn" onclick="G.timerEnd+=30000;commit()">⏱ +30초</button><button class="btn btn-blue" onclick="startVote(false)">🗳️ 바로 투표 시작</button>`;
-  h+=`<button class="btn" onclick="forceNext()">⏭ 강제 진행</button>`;
+  if(G.phase==='discuss')h+=`<button class="btn" onclick="G.timerEnd+=30000;commit()">[[i:clock]] +30초</button><button class="btn btn-blue" onclick="startVote(false)">[[i:ballot]] 바로 투표 시작</button>`;
+  h+=`<button class="btn" onclick="forceNext()">[[i:skip]] 강제 진행</button>`;
   return h;
 }
 function virtualHTML(){
   const ps=G.players;if(!H.vtab||!P(H.vtab))H.vtab=ps[0]?.id||null;
-  return `<div class="flex items-center mb-3"><b>📱 가상 플레이어 컨트롤러</b></div>
+  return `<div class="flex items-center mb-3"><b>[[i:phone]] 가상 플레이어 컨트롤러</b></div>
   <div class="flex flex-wrap gap-2 mb-3">
     <button class="btn text-sm" ${G.phase!=='lobby'||ps.length>=8?'disabled':''} onclick="addBot()">+ 가상 플레이어</button>
     <button class="btn text-sm" ${G.phase!=='lobby'?'disabled':''} onclick="fillBots();renderHost()">목표 인원까지 채우기</button>
-    <button class="btn btn-gold text-sm" ${!['night','vote'].includes(G.phase)?'disabled':''} onclick="botAct()">🤖 봇 자동 행동</button>
+    <button class="btn btn-gold text-sm" ${!['night','vote'].includes(G.phase)?'disabled':''} onclick="botAct()">[[i:bot]] 봇 자동 행동</button>
   </div>
   <div class="flex flex-wrap gap-1 mb-3">${ps.map(p=>`<button class="tab ${H.vtab===p.id?'on':''}" onclick="H.vtab='${p.id}';renderHost()">${esc(p.name)}</button>`).join('')}</div>
   <div class="phone mx-auto" id="vphone"></div>
@@ -453,16 +494,16 @@ const _rh=renderHost;renderHost=function(){_rh();afterHostRender()};
 function settingsHTML(){
   const vs='speechSynthesis' in window?TTS.voices():[];
   return `<div class="card p-5 mb-5 grid md:grid-cols-2 gap-5">
-    <div><b>🔥 Firebase Config (JSON)</b>
+    <div><b>[[i:db]] Firebase Config (JSON)</b>
       <textarea id="fbcfg" class="w-full h-40 mt-2 p-2 rounded-lg bg-[#0a1020] border border-[#1e2a47] text-xs font-mono" placeholder='{"apiKey":"...","authDomain":"...","databaseURL":"https://...firebaseio.com","projectId":"..."}'>${esc(JSON.stringify(LS.get('fbConfig',null)||'',null,1).replace(/^""$/,''))}</textarea>
       <div class="flex gap-2 mt-2"><button class="btn btn-em text-sm" onclick="try{const c=JSON.parse($('#fbcfg').value);if(!c.databaseURL)throw Error('databaseURL 필요');LS.set('fbConfig',c);alert('저장됨')}catch(e){alert('JSON 오류: '+e.message)}">저장</button>
       <button class="btn text-sm" onclick="localStorage.removeItem('fbConfig');renderHost()">삭제</button></div></div>
-    <div class="space-y-3"><b>🎙️ 음성 · 🎵 음악</b>
+    <div class="space-y-3"><b>[[i:mic]] 음성 · [[i:music]] 음악</b>
       <label class="block text-sm">말하기 속도 <b>${TTS.rate.toFixed(2)}x</b><input type="range" min="0.8" max="2" step="0.05" value="${TTS.rate}" class="w-full" oninput="TTS.rate=+this.value;LS.set('ttsRate',TTS.rate);this.previousElementSibling.textContent=TTS.rate.toFixed(2)+'x'"></label>
       <label class="block text-sm">음높이 <b>${TTS.pitch.toFixed(2)}</b><input type="range" min="0.8" max="1.3" step="0.05" value="${TTS.pitch}" class="w-full" oninput="TTS.pitch=+this.value;LS.set('ttsPitch',TTS.pitch);this.previousElementSibling.textContent=TTS.pitch.toFixed(2)"></label>
       <label class="block text-sm">목소리 <select class="w-full mt-1 p-2 rounded-lg bg-[#0a1020] border border-[#1e2a47]" onchange="TTS.voiceName=this.value;LS.set('ttsVoice',this.value)">
         <option value="">자동 (가장 자연스러운 목소리)</option>${vs.map(v=>`<option ${TTS.voiceName===v.name?'selected':''}>${esc(v.name)}</option>`).join('')}</select></label>
-      <button class="btn text-sm" onclick="enableAudio();TTS.say('안녕하세요. 오늘 게임의 사회를 맡은 AI입니다. 잘 부탁드립니다.')">🔈 목소리 미리듣기</button>
+      <button class="btn text-sm" onclick="enableAudio();TTS.say('안녕하세요. 오늘 게임의 사회를 맡은 AI입니다. 잘 부탁드립니다.')">[[i:speaker]] 목소리 미리듣기</button>
       <label class="block text-sm">BGM 볼륨<input type="range" min="0" max="1" step="0.05" value="${Audio.bgmVol}" class="w-full" oninput="Audio.setVol(+this.value)"></label>
       <p class="text-xs opacity-60">목소리 품질은 브라우저/OS에 설치된 음성에 따라 다릅니다. Edge의 "SunHi Online (Natural)", Chrome의 "Google 한국의" 음성이 가장 자연스럽습니다.</p>
     </div></div>`;
@@ -480,36 +521,36 @@ function renderController(el,pid,pub,me,send){
   if(role)h+=`<div class="rolecard mb-4" data-rc style="background:${on?role.bg:'#141d35'};border:2px dashed ${on?'transparent':'#2a3a63'}">
      ${on?`<div class="text-4xl">${role.e}</div><div class="text-2xl font-black ${role.c}">${role.n}</div>
      ${me.team?`<div class="text-sm mt-1">동료: ${me.team.map(x=>esc(x.name)+(x.alive?'':'(사망)')).join(', ')||'없음'}</div>`:''}<div class="text-xs opacity-60 mt-1">터치하여 숨기기</div>`
-     :`<div class="py-3 font-bold">🂠 직업 카드 터치하여 확인</div>`}</div>`;
-  if(!pl.alive&&pub.phase!=='end'){h+=`<div class="text-center p-6 rounded-xl bg-[#1a0d12]"><div class="text-4xl">👻</div><div class="font-bold mt-2">관전자 모드</div><div class="text-sm opacity-70 mt-1">당신은 사망했습니다. 게임 진행을 지켜봐주세요. 직업을 말하면 안 돼요!</div></div>`}
+     :`<div class="py-3 font-bold">[[i:card]] 직업 카드 터치하여 확인</div>`}</div>`;
+  if(!pl.alive&&pub.phase!=='end'){h+=`<div class="text-center p-6 rounded-xl bg-[#1a0d12]"><div class="text-4xl">[[i:ghost]]</div><div class="font-bold mt-2">관전자 모드</div><div class="text-sm opacity-70 mt-1">당신은 사망했습니다. 게임 진행을 지켜봐주세요. 직업을 말하면 안 돼요!</div></div>`}
   else if(pub.phase==='lobby')h+=`<div class="text-center opacity-80 mt-10">대기 중...<br><b class="gold text-3xl">${pub.players.length}</b>명 입장</div>`;
   else if(pub.phase==='roles')h+=`<div class="text-center opacity-80 mt-6">위 카드를 터치해 직업을 확인하세요.<br>곧 첫 번째 밤이 시작됩니다.</div>`;
   else if(pub.phase==='night'){
     const label={mafia:'암살할 대상 지목',police:'정체를 조사할 대상 지목',doctor:'치료할 대상 지목',citizen:'오늘 밤 가장 의심되는 사람 찍기'}[me.role];
     const list=pub.players.filter(p=>p.alive&&(p.id!==pid||me.role==='doctor'));
-    h+=`<div class="font-black text-lg mb-1">🌙 ${label}</div><div class="text-xs opacity-60 mb-3">모두 같은 화면입니다. 1명을 고르고 [선택 완료]를 누르세요.</div>`;
-    if(me.done){h+=`<div class="p-4 rounded-xl bg-[#121b33] text-center font-bold">✅ 선택 완료<div class="text-sm opacity-70 font-normal mt-1">다른 플레이어를 기다리는 중 (${pub.doneCount}/${pub.aliveCount})</div></div>`;
+    h+=`<div class="font-black text-lg mb-1">[[i:moon]] ${label}</div><div class="text-xs opacity-60 mb-3">모두 같은 화면입니다. 1명을 고르고 [선택 완료]를 누르세요.</div>`;
+    if(me.done){h+=`<div class="p-4 rounded-xl bg-[#121b33] text-center font-bold">[[i:check]] 선택 완료<div class="text-sm opacity-70 font-normal mt-1">다른 플레이어를 기다리는 중 (${pub.doneCount}/${pub.aliveCount})</div></div>`;
       const last=me.police?.[me.police.length-1];
       if(me.role==='police'&&last&&last.round===pub.round)h+=`<div class="mt-3 p-4 rounded-xl text-center text-xl font-black" style="background:${last.mafia?'#3a0f15':'#0f1f3f'}">${esc(last.name)}님은<br>${last.mafia?'<span class="red">마피아입니다</span>':'<span class="blue">선량한 시민입니다</span>'}</div>`}
     else{
       h+=`<div class="space-y-2">${list.map(p=>{
         const mateDis=me.role==='mafia'&&me.team?.some(x=>x.name===p.name);
         const selfDis=me.role==='doctor'&&p.id===pid&&me.selfBlocked;
-        return `<button class="pick ${me.pick===p.id?'sel':''}" ${mateDis||selfDis?'disabled style="opacity:.35"':''} data-pick="${p.id}">${esc(p.name)}${p.id===pid?' (나)':''}${mateDis?' 🔪':''}${selfDis?' · 연속 불가':''}</button>`}).join('')}</div>
+        return `<button class="pick ${me.pick===p.id?'sel':''}" ${mateDis||selfDis?'disabled style="opacity:.35"':''} data-pick="${p.id}">${esc(p.name)}${p.id===pid?' (나)':''}${mateDis?' [[i:knife]]':''}${selfDis?' · 연속 불가':''}</button>`}).join('')}</div>
         <button class="btn btn-gold w-full mt-4 text-lg py-4" data-confirm ${me.pick?'':'disabled'}>선택 완료</button>`}
-    if(me.role==='mafia'&&me.team?.length)h+=`<div class="mt-4 p-3 rounded-xl bg-[#2a0b10] text-sm"><b class="red">🔪 동료 마피아 현황</b>${me.team.filter(x=>x.alive).map(x=>`<div>${esc(x.name)} → ${x.pick?esc(x.pick):'고민 중'}${x.done?' ✅':''}</div>`).join('')}</div>`;
+    if(me.role==='mafia'&&me.team?.length)h+=`<div class="mt-4 p-3 rounded-xl bg-[#2a0b10] text-sm"><b class="red">[[i:knife]] 동료 마피아 현황</b>${me.team.filter(x=>x.alive).map(x=>`<div>${esc(x.name)} → ${x.pick?esc(x.pick):'고민 중'}${x.done?' [[i:check]]':''}</div>`).join('')}</div>`;
     if(me.role==='police'&&me.police?.length>1)h+=`<div class="mt-3 text-xs opacity-70">조사 기록: ${me.police.map(r=>`${esc(r.name)}=${r.mafia?'마피아':'시민'}`).join(', ')}</div>`;
   }
-  else if(pub.phase==='day'||pub.phase==='discuss')h+=`<div class="text-center mt-8"><div class="text-4xl">☀️</div><div class="font-bold mt-2">토론 시간</div>${t!==null?`<div class="text-4xl font-black gold mt-2">${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}</div>`:''}<div class="text-sm opacity-70 mt-2">노트북 화면을 보며 토론하세요.</div></div>`;
+  else if(pub.phase==='day'||pub.phase==='discuss')h+=`<div class="text-center mt-8"><div class="text-4xl">[[i:sun]]</div><div class="font-bold mt-2">토론 시간</div>${t!==null?`<div class="text-4xl font-black gold mt-2">${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}</div>`:''}<div class="text-sm opacity-70 mt-2">노트북 화면을 보며 토론하세요.</div></div>`;
   else if(pub.phase==='vote'){
-    if(me.vote!==null)h+=`<div class="p-4 rounded-xl bg-[#121b33] text-center font-bold">🗳️ 투표 완료<div class="text-sm opacity-70 font-normal">(${pub.doneCount}/${pub.aliveCount})</div></div>`;
+    if(me.vote!==null)h+=`<div class="p-4 rounded-xl bg-[#121b33] text-center font-bold">[[i:ballot]] 투표 완료<div class="text-sm opacity-70 font-normal">(${pub.doneCount}/${pub.aliveCount})</div></div>`;
     else{const sel=pendingVote[pid];
-      h+=`<div class="font-black text-lg mb-3">🗳️ ${pub.revote?'재투표 · ':''}처형할 대상 선택</div><div class="space-y-2">${(pub.cands||[]).filter(id=>id!==pid).map(id=>{const p=pub.players.find(x=>x.id===id);return `<button class="pick ${sel===id?'sel':''}" data-vote="${id}">${esc(p.name)}</button>`}).join('')}
+      h+=`<div class="font-black text-lg mb-3">[[i:ballot]] ${pub.revote?'재투표 · ':''}처형할 대상 선택</div><div class="space-y-2">${(pub.cands||[]).filter(id=>id!==pid).map(id=>{const p=pub.players.find(x=>x.id===id);return `<button class="pick ${sel===id?'sel':''}" data-vote="${id}">${esc(p.name)}</button>`}).join('')}
       <button class="pick ${sel==='abstain'?'sel':''}" data-vote="abstain" style="text-align:center;opacity:.8">기권</button></div>
       <button class="btn btn-red w-full mt-4 text-lg py-4" data-vconfirm ${sel?'':'disabled'}>투표 확정</button>`}
   }
-  else if(pub.phase==='voteResult')h+=`<div class="text-center mt-8 opacity-80">📊 노트북에서 결과를 확인하세요.</div>`;
-  else if(pub.phase==='end')h+=`<div class="text-center mt-4 text-2xl font-black ${pub.winner==='citizen'?'gold':'red'}">${pub.winner==='citizen'?'🏆 시민 팀 승리':'🔪 마피아 팀 승리'}</div>
+  else if(pub.phase==='voteResult')h+=`<div class="text-center mt-8 opacity-80">[[i:chart]] 노트북에서 결과를 확인하세요.</div>`;
+  else if(pub.phase==='end')h+=`<div class="text-center mt-4 text-2xl font-black ${pub.winner==='citizen'?'gold':'red'}">${pub.winner==='citizen'?'[[i:trophy]] 시민 팀 승리':'[[i:knife]] 마피아 팀 승리'}</div>
      <div class="mt-3 space-y-1">${pub.players.map(p=>`<div class="flex justify-between p-2 rounded bg-[#121b33]"><span class="${p.alive?'':'dead'}">${esc(p.name)}</span><span class="${ROLE[p.role]?.c}">${ROLE[p.role]?.e} ${ROLE[p.role]?.n}</span></div>`).join('')}</div>`;
   el.innerHTML=h;
   const rc=el.querySelector('[data-rc]');if(rc)rc.onclick=()=>{revealed[pid]=!revealed[pid];renderController(el,pid,pub,me,send)};
