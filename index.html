@@ -361,7 +361,7 @@ function tallyVotes(){
     return;
   }
   const v=P(top[0]);v.alive=false;Audio.sfx('gun');
-  setTimeout(()=>TTS.say(`${v.name}님이 시민들의 투표로 처형되었습니다.`),1500);commit();
+  setTimeout(()=>TTS.say(`${v.name}님이 ${max}표를 받아 시민들의 투표로 처형되었습니다.`),1500);commit();
   if(checkWin())return;later(startNight,7000);
 }
 function checkWin(){
