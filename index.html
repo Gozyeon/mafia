@@ -100,7 +100,9 @@ function cfgToHash(cfg){return btoa(unescape(encodeURIComponent(JSON.stringify(c
 
 /* ================= 오디오 (호스트 전용) ================= */
 const Audio={
-  ctx:null,bgmBus:null,sfxBus:null,cur:null,timer:null,duck:1,bgmVol:LS.get('bgmVol',0.55),
+  ctx:null,bgmBus:null,sfxBus:null,cur:null,timer:null,duck:1,bgmVol:LS.get('bgmVol',0.55),bgmOn:LS.get('bgmOn',true),
+  bgmLevel(){return this.bgmOn?this.bgmVol*this.duck:0},
+  toggleBgm(){this.bgmOn=!this.bgmOn;LS.set('bgmOn',this.bgmOn);if(this.bgmBus)this.bgmBus.gain.setTargetAtTime(this.bgmLevel(),this.ctx.currentTime,0.3)},
   init(){
     if(this.ctx){this.ctx.resume();return}
     const c=this.ctx=new (window.AudioContext||window.webkitAudioContext)();
@@ -113,12 +115,12 @@ const Audio={
     const rev=c.createConvolver();const len=c.sampleRate*2.6;const ir=c.createBuffer(2,len,c.sampleRate);
     for(let ch=0;ch<2;ch++){const d=ir.getChannelData(ch);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3)}
     rev.buffer=ir;const wet=c.createGain();wet.gain.value=0.28;rev.connect(wet);wet.connect(hp);
-    this.bgmBus=c.createGain();this.bgmBus.gain.value=this.bgmVol;this.bgmBus.connect(hp);this.bgmBus.connect(rev);
+    this.bgmBus=c.createGain();this.bgmBus.gain.value=this.bgmLevel();this.bgmBus.connect(hp);this.bgmBus.connect(rev);
     const sh=c.createBiquadFilter();sh.type='highpass';sh.frequency.value=90;sh.connect(comp);
     this.sfxBus=c.createGain();this.sfxBus.gain.value=0.8;this.sfxBus.connect(sh);this.sfxBus.connect(rev);
   },
-  setVol(v){this.bgmVol=v;LS.set('bgmVol',v);if(this.bgmBus)this.bgmBus.gain.setTargetAtTime(v*this.duck,this.ctx.currentTime,0.1)},
-  setDuck(on){this.duck=on?0.35:1;if(this.bgmBus)this.bgmBus.gain.setTargetAtTime(this.bgmVol*this.duck,this.ctx.currentTime,on?0.15:0.6)},
+  setVol(v){this.bgmVol=v;LS.set('bgmVol',v);if(this.bgmBus)this.bgmBus.gain.setTargetAtTime(this.bgmLevel(),this.ctx.currentTime,0.1)},
+  setDuck(on){this.duck=on?0.35:1;if(this.bgmBus)this.bgmBus.gain.setTargetAtTime(this.bgmLevel(),this.ctx.currentTime,on?0.15:0.6)},
   /* --- 음색: 사인/삼각파만 사용 (톱니/사각파 없음 → 지지직거림 없음) --- */
   pad(dest,t,f,d,v){const c=this.ctx;const g=c.createGain();const lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1600;
     g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+Math.min(1.4,d*.4));g.gain.setValueAtTime(v,t+d*.7);g.gain.linearRampToValueAtTime(0,t+d+1.2);
@@ -282,7 +284,7 @@ function resolveNight(){
   G.phase='day';G.timerEnd=0;
   Audio.playBgm('day');Audio.sfx('morning');
   TTS.say('아침이 밝았습니다. 모두 고개를 들어주세요.');
-  if(target&&target===saved)TTS.say('간밤에 의사의 기적적인 치료로 아무도 사망하지 않았습니다!');
+  if(target&&target===saved)TTS.say(`간밤에 ${P(target).name}님이 마피아의 습격을 받았지만, 의사의 치료를 받아 살아났습니다!`);
   else if(target){P(target).alive=false;Audio.sfx('heart');TTS.say(`간밤에 ${P(target).name}님이 마피아의 습격을 받아 사망했습니다.`)}
   else TTS.say('간밤에는 아무 일도 일어나지 않았습니다.');
   commit();
@@ -418,6 +420,7 @@ function renderHost(){
       <div class="ml-auto flex gap-2">
         ${H.audioOn?'':`<button class="btn btn-gold" onclick="enableAudio()">[[i:speaker]] 오디오 켜기</button>`}
         ${H.mode!=='firebase'&&getCfg()?`<button class="btn" onclick="goFirebase()">[[i:db]] Firebase 모드</button>`:''}
+        <button class="btn ${Audio.bgmOn?'':'opacity-60'}" onclick="Audio.toggleBgm();renderHost()">[[i:music]] BGM ${Audio.bgmOn?'ON':'OFF'}</button>
         <button class="btn" onclick="H.showSettings=!H.showSettings;renderHost()">[[i:gear]] 설정</button>
         <button class="btn" onclick="if(confirm('새 방을 만들까요? 현재 게임은 사라집니다.')){clearLater();G=newGame();H.conns={};renderHost();commit();if(H.mode!=='firebase')goP2P()}">새 방</button>
       </div>
