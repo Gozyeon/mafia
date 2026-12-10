@@ -61,7 +61,7 @@ const uid=()=>Math.random().toString(36).slice(2,10);
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const ROLE={mafia:{n:'마피아',c:'red',bg:'#3a0f15',e:'[[i:gun]]'},traitor:{n:'배신자',c:'red',bg:'#2a0c14',e:'[[i:mask]]'},police:{n:'경찰',c:'blue',bg:'#0f1f3f',e:'[[i:search]]'},doctor:{n:'의사',c:'em',bg:'#0b2e24',e:'[[i:med]]'},
   special:{n:'특수직',c:'mute',bg:'#1a1a1f',e:'[[i:card]]'},soldier:{n:'군인',c:'sol',bg:'#1c2414',e:'[[i:shield]]'},politician:{n:'정치인',c:'pol',bg:'#23142f',e:'[[i:ballot]]'},citizen:{n:'시민',c:'gold',bg:'#2d2508',e:'[[i:user]]'}};
-const ROLE_ORDER=['mafia','traitor','police','doctor','special','soldier','politician','citizen'];
+const ROLE_ORDER=['mafia','traitor','police','doctor','special','citizen'];   // 군인·정치인은 특수직으로만 등장
 const R0={mafia:0,traitor:0,police:0,doctor:0,special:0,soldier:0,politician:0,citizen:0};
 // special = 군인/정치인 중 매판 랜덤 1명
 const BAL={4:{...R0,mafia:1,police:1,citizen:2},5:{...R0,mafia:1,police:1,doctor:1,citizen:2},6:{...R0,mafia:2,police:1,doctor:1,citizen:2},
@@ -644,7 +644,7 @@ function renderHost(){
   </div>`;
 }
 function controlsHTML(){
-  if(G.phase==='lobby'){G.roles={...R0,...G.roles};const total=Object.values(G.roles).reduce((a,b)=>a+b,0);
+  if(G.phase==='lobby'){G.roles={...R0,...G.roles,soldier:0,politician:0};const total=Object.values(G.roles).reduce((a,b)=>a+b,0);
     return `<div class="panel p-5 w-full flex flex-wrap items-center gap-x-8 gap-y-4">
       <div class="flex gap-2">${[4,5,6,7,8].map(n=>`<button class="chip ${G.target===n?'on':''}" onclick="G.target=${n};G.roles={...BAL[${n}]};commit()">${n}인</button>`).join('')}</div>
       <div class="flex flex-wrap gap-x-5 gap-y-3">${ROLE_ORDER.map(r=>`<div class="flex items-center gap-2"><span class="${ROLE[r].c} font-bold" ${r==='special'?'title="군인 또는 정치인 중 랜덤"':''}>${ROLE[r].n}</span>
