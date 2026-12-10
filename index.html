@@ -712,7 +712,8 @@ function renderController(el,pid,pub,me,send){
   else if(pub.phase==='lobby')h+=`<div class="text-center mt-10"><div class="timer">${pub.players.length}</div><div class="eyebrow mt-3">PLAYERS</div></div>`;
   else if(pub.phase==='roles')h+=``;
   else if(pub.phase==='night'){
-    if(me.turnedNow)h+=`<div class="mb-5 p-4 rounded-2xl text-center" style="background:#3a0f15"><div class="big-ic red">[[i:mask]]</div><div class="font-black text-lg mt-1">당신은 배신자입니다</div><div class="text-sm opacity-80 mt-1">마피아 팀에 합류하세요</div></div>`;
+    if(me.turnedNow)h+=on?`<div class="mb-5 p-4 rounded-2xl text-center" style="background:#3a0f15"><div class="big-ic red">[[i:mask]]</div><div class="font-black text-lg mt-1">당신은 배신자입니다</div><div class="text-sm opacity-80 mt-1">마피아 팀에 합류하세요</div></div>`
+      :`<div class="mb-5 p-3 rounded-2xl text-center text-sm font-bold" style="border:1px solid var(--line)">직업 카드를 확인하세요</div>`;
     const label={mafia:'제거할 대상',police:'조사할 대상',doctor:'보호할 대상'}[me.role]||'의심되는 사람';
     const list=pub.players.filter(p=>p.alive&&(p.id!==pid||me.role==='doctor'));
     if(me.done){h+=`<div class="text-center mt-6"><div class="big-ic em">[[i:check]]</div><div class="font-bold mt-2">완료</div><div class="mute text-sm mt-1">${pub.doneCount} / ${pub.aliveCount}</div></div>`;
