@@ -25,9 +25,9 @@
   .chip{padding:.4rem .9rem;border-radius:999px;border:1px solid var(--line);font-weight:700;font-size:.9rem}
   .chip.on{background:var(--txt);color:#08080a;border-color:transparent}
   .step{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);font-weight:800}
-  .pin{font-size:5.5rem;line-height:1;font-weight:900;letter-spacing:.12em;font-variant-numeric:tabular-nums}
-  .phase-ko{font-size:3.2rem;font-weight:900;line-height:1.05;letter-spacing:-.03em}
-  .timer{font-size:4.5rem;font-weight:800;font-variant-numeric:tabular-nums;line-height:1}
+  .pin{font-size:clamp(3.2rem,4.6vw,4.8rem);line-height:1;font-weight:900;letter-spacing:.06em;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .phase-ko{font-size:clamp(2.2rem,3.6vw,3.2rem);font-weight:900;line-height:1.05;letter-spacing:-.03em}
+  .timer{font-size:clamp(3rem,5vw,4.5rem);font-weight:800;font-variant-numeric:tabular-nums;line-height:1}
   .caption{font-size:1.85rem;line-height:1.4;font-weight:700;letter-spacing:-.02em}
   .bar{height:3px;background:var(--line);border-radius:3px;overflow:hidden} .bar>i{display:block;height:100%;background:var(--txt);transition:width .4s}
   .av{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:1.4rem;background:rgba(255,255,255,.06);border:2px solid var(--line);position:relative;margin:0 auto}
@@ -37,7 +37,7 @@
   .pick.sel{border-color:var(--txt);background:rgba(255,255,255,.12)} .pick:disabled{opacity:.25}
   .rolecard{border-radius:22px;height:150px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;user-select:none;border:1px solid var(--line);transition:.25s}
   .rolecard.hide{background:repeating-linear-gradient(45deg,rgba(255,255,255,.035) 0 10px,transparent 10px 20px)}
-  .phone{width:320px;height:640px;border:1px solid var(--line);border-radius:40px;background:#0c0c0f;padding:20px 16px;overflow:auto}
+  .phone{width:100%;max-width:320px;height:min(640px,70vh);border:1px solid var(--line);border-radius:40px;background:#0c0c0f;padding:20px 16px;overflow:auto}
   .ic{width:1.1em;height:1.1em;display:inline-block;vertical-align:-.18em}
   .big-ic .ic{width:2.6rem;height:2.6rem}
   input.field{width:100%;padding:1rem;border-radius:16px;background:rgba(255,255,255,.04);border:1px solid var(--line);outline:none;text-align:center;font-weight:700}
@@ -479,7 +479,7 @@ function renderHost(){
     ${H.showSettings?settingsHTML():''}
     <div class="grid ${H.showTest?'xl:grid-cols-[1fr_352px]':''} gap-6">
       <main class="space-y-6">
-        <section class="grid md:grid-cols-[260px_1fr] gap-6">
+        <section class="grid md:grid-cols-[minmax(240px,auto)_1fr] gap-6">
           <div class="panel p-6 cursor-pointer" title="초대 링크 복사" onclick="navigator.clipboard.writeText(inviteLink());this.querySelector('[data-cp]').textContent='COPIED'">
             <div class="eyebrow flex justify-between"><span>PIN</span><span data-cp></span></div>
             <div class="pin mt-3">${G.pin}</div>
