@@ -372,7 +372,7 @@ function startNight(){
   clearLater();G.round++;Object.assign(G,{phase:'night',picks:{},done:{},timerEnd:Date.now()+NIGHT_SEC*1000,tally:null,hideDead:null,accused:null,cv:{},cvResult:null});
   Audio.playBgm('night');Audio.sfx('night');
   TTS.say(LINES.night(G.round));
-  commit();
+  commit();scheduleBots();
 }
 function resolveNight(){
   if(G.phase!=='night')return;clearLater();
@@ -399,7 +399,7 @@ function startVote(revote){
   if(!revote)G.cands=alive().map(p=>p.id);
   Audio.playBgm('vote');Audio.sfx('vote');
   TTS.say(revote?'동률이 나와 재투표를 진행합니다. 동률 후보 중에서 다시 선택해주세요.':LINES.vote());
-  commit();
+  commit();scheduleBots();
 }
 function tallyVotes(){
   if(G.phase!=='vote')return;clearLater();
@@ -425,7 +425,7 @@ function startDefense(){
 function startConfirm(){
   if(G.phase!=='defense')return;clearLater();
   Object.assign(G,{phase:'confirm',cv:{},timerEnd:0});Audio.sfx('vote');
-  TTS.say(LINES.confirm(P(G.accused).name));commit();
+  TTS.say(LINES.confirm(P(G.accused).name));commit();scheduleBots();
 }
 function resolveConfirm(){
   if(G.phase!=='confirm')return;clearLater();
@@ -480,18 +480,27 @@ function forceNext(){
 function restartSame(){clearLater();G.players.forEach(p=>{p.alive=true;p.role=null});Object.assign(G,{phase:'lobby',round:0,winner:null,roles:{...(BAL[G.players.length]||G.roles)}});G.caption='같은 멤버로 다시 시작합니다.';commit();startGame()}
 
 /* --- 봇 --- */
-function botAct(){
-  const mine=p=>p.bot||H.mode==='local';
-  if(G.phase==='night'){alive().filter(p=>!G.done[p.id]&&mine(p)).forEach(p=>{
+H.autoBots=LS.get('autoBots',true);
+function botActOne(p){
+  if(!p||!p.alive)return;
+  if(G.phase==='night'&&!G.done[p.id]){
     let opts=alive().filter(t=>t.id!==p.id);
-    if(p.role==='mafia'){opts=opts.filter(t=>t.role!=='mafia');const mate=alive().find(x=>x.role==='mafia'&&G.picks[x.id]);if(mate&&Math.random()<.7)opts=[P(G.picks[mate.id])]}
+    if(p.role==='mafia'){opts=opts.filter(t=>t.role!=='mafia');const mate=alive().find(x=>x.role==='mafia'&&x.id!==p.id&&G.picks[x.id]);if(mate&&Math.random()<.7)opts=[P(G.picks[mate.id])]}
     if(p.role==='doctor'&&!(G.noDoubleSelf&&G.lastSelf[p.id]===G.round-1))opts.push(p);
     if(!G.picks[p.id]&&opts.length)handleMsg({type:'pick',pid:p.id,target:opts[Math.floor(Math.random()*opts.length)].id});
-    handleMsg({type:'confirm',pid:p.id})})}
-  if(G.phase==='vote'){alive().filter(p=>!(p.id in G.votes)&&mine(p)).forEach(p=>{
-    const c=G.cands.filter(id=>id!==p.id);handleMsg({type:'vote',pid:p.id,target:Math.random()<.1||!c.length?'abstain':c[Math.floor(Math.random()*c.length)]})})}
-  if(G.phase==='confirm'){cvVoters().filter(p=>!(p.id in G.cv)&&mine(p)).forEach(p=>handleMsg({type:'cv',pid:p.id,yes:Math.random()<.6}))}
+    handleMsg({type:'confirm',pid:p.id});
+  }else if(G.phase==='vote'&&!(p.id in G.votes)){
+    const c=G.cands.filter(id=>id!==p.id);handleMsg({type:'vote',pid:p.id,target:Math.random()<.1||!c.length?'abstain':c[Math.floor(Math.random()*c.length)]});
+  }else if(G.phase==='confirm'&&p.id!==G.accused&&!(p.id in G.cv)){
+    handleMsg({type:'cv',pid:p.id,yes:Math.random()<.6});
+  }
 }
+// 단계가 시작되면 봇들이 3~12초 사이에 하나씩 알아서 선택
+function scheduleBots(){
+  if(!H.autoBots)return;
+  alive().filter(p=>p.bot).forEach(p=>later(()=>botActOne(P(p.id)),3000+Math.random()*9000));
+}
+function botAct(){const mine=p=>p.bot||H.mode==='local';alive().filter(mine).forEach(botActOne)}
 const BOTNAMES=['철수','영희','민수','지영','현우','수진','도윤','서연'];
 function addBot(){if(G.phase!=='lobby'||G.players.length>=8)return;const n=BOTNAMES.find(n=>!G.players.some(p=>p.name===n))||('봇'+uid().slice(0,3));const id='bot_'+uid();handleMsg({type:'join',pid:id,name:n,bot:true});H.vtab=H.vtab||id;renderHost()}
 function fillBots(){while(G.phase==='lobby'&&G.players.length<G.target)addBot()}
@@ -638,7 +647,8 @@ function virtualHTML(){
   return `<div class="flex flex-wrap gap-2 mb-3">
     <button class="btn text-sm" ${G.phase!=='lobby'||ps.length>=8?'disabled':''} onclick="addBot()">+ 봇</button>
     <button class="btn text-sm" ${G.phase!=='lobby'?'disabled':''} onclick="fillBots();renderHost()">채우기</button>
-    <button class="btn text-sm" ${!['night','vote','confirm'].includes(G.phase)?'disabled':''} onclick="botAct()">[[i:bot]] 자동</button>
+    <button class="btn text-sm ${H.autoBots?'btn-gold':''}" onclick="H.autoBots=!H.autoBots;LS.set('autoBots',H.autoBots);if(H.autoBots)scheduleBots();renderHost()">[[i:bot]] 자동 ${H.autoBots?'ON':'OFF'}</button>
+    <button class="btn text-sm" ${!['night','vote','confirm'].includes(G.phase)?'disabled':''} onclick="botAct()">지금</button>
   </div>
   <div class="flex flex-wrap gap-1 mb-4">${ps.map(p=>`<button class="chip text-xs ${H.vtab===p.id?'on':''}" onclick="H.vtab='${p.id}';renderHost()">${esc(p.name)}</button>`).join('')}</div>
   <div class="phone mx-auto" id="vphone"></div>`;
