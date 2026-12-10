@@ -445,20 +445,26 @@ function checkWin(){
     TTS.say(w==='citizen'?LINES.citizenWin():LINES.mafiaWin());commit()},7000);
   return true;
 }
+function dropConn(id){
+  // 내보낸 폰에 알림을 먼저 보내고 연결 종료 (폰은 입장 화면으로 돌아감)
+  const c=H.conns&&H.conns[id];if(!c)return;delete H.conns[id];
+  try{c.send({pub:pubState(),me:{error:G.errors[id]}})}catch{}
+  setTimeout(()=>{try{c.close()}catch{}},1500);
+}
 function kickPlayer(id){
   const p=P(id);if(!p)return;
   if(!confirm(`${p.name}님을 내보낼까요?`))return;
   G.errors[id]='진행자가 방에서 내보냈습니다.';
-  if(H.conns&&H.conns[id]){const c=H.conns[id];setTimeout(()=>{try{c.close()}catch{}},800);delete H.conns[id]}
   if(G.phase==='lobby'||G.phase==='end'){
     G.players=G.players.filter(x=>x.id!==id);if(H.vtab===id)H.vtab=null;
-    G.caption=`${p.name}님이 방에서 나갔습니다.`;commit();return;
+    G.caption=`${p.name}님이 방에서 나갔습니다.`;commit();dropConn(id);return;
   }
   // 게임 도중: 사망 처리(직업 비공개) 후 진행 조건 다시 확인
   p.alive=false;p.left=true;if(G.hideDead===id)G.hideDead=null;
   delete G.picks[id];delete G.done[id];delete G.votes[id];delete G.cv[id];
   for(const k in G.votes)if(G.votes[k]===id)delete G.votes[k];
   if(G.cands)G.cands=G.cands.filter(x=>x!==id);
+  delete G.errors[id];   // 게임 도중엔 관전자로 남김
   TTS.say(`${p.name}님이 게임에서 나갔습니다.`);commit();
   {const a=alive(),m=a.filter(x=>x.role==='mafia').length;if(m===0||m>=a.length-m){clearLater();checkWin();return}}
   if(G.phase==='night'&&alive().every(x=>G.done[x.id]))later(resolveNight,1200);
