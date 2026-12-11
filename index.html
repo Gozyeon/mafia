@@ -134,7 +134,7 @@ function cfgToHash(cfg){return btoa(unescape(encodeURIComponent(JSON.stringify(c
 const Audio={
   ctx:null,bgmBus:null,sfxBus:null,cur:null,timer:null,duck:1,bgmVol:LS.get('bgmVol',0.55),bgmOn:LS.get('bgmOn',true),
   bgmLevel(){return this.bgmOn?this.bgmVol*this.duck:0},
-files:{},fileSrc:{},
+files:{},fileSrc:{},fileMeta:{},pos:{},
 BGM_SLOTS:[['lobby','대기실'],['night','밤'],['day','낮'],['vote','투표'],['defense','최후의 변론']],
 _lv(tc){if(!this.ctx)return;const v=this.bgmLevel(),now=this.ctx.currentTime;if(this.bgmBus)this.bgmBus.gain.setTargetAtTime(v,now,tc);if(this.lowBus)this.lowBus.gain.setTargetAtTime(v,now,tc);if(this.rawBus)this.rawBus.gain.setTargetAtTime(v*.75,now,tc)},
   toggleBgm(){this.bgmOn=!this.bgmOn;LS.set('bgmOn',this.bgmOn);this._lv(0.3)},
@@ -249,11 +249,17 @@ if(this.GEN[name])return this.GEN[name].call(this,avoid,looped);
   playBgm(name){
 if(!this.ctx||this.cur?.name===name)return;
 const c=this.ctx;
-if(this.cur){const old=this.cur;old.alive=false;[old.g,old.gl].forEach(n=>n&&n.gain.setTargetAtTime(0,c.currentTime,0.5));setTimeout(()=>{try{old.src&&old.src.stop()}catch{}[old.g,old.gl].forEach(n=>{try{n&&n.disconnect()}catch{}})},4000)}
+if(this.cur){const old=this.cur;old.alive=false;
+if(old.src&&old.buf){const len=old.buf.duration-old.m.start;let p=old.off+(c.currentTime-old.t0);if(p>=old.buf.duration)p=old.m.start+((p-old.m.start)%len);this.pos[old.name]=Math.max(old.m.start,p)} // 다음에 이어서 재생할 위치
+[old.g,old.gl].forEach(n=>n&&n.gain.setTargetAtTime(0,c.currentTime,0.5));setTimeout(()=>{try{old.src&&old.src.stop()}catch{}[old.g,old.gl].forEach(n=>{try{n&&n.disconnect()}catch{}})},4000)}
 if(!name){this.cur=null;return}
 const mk=bus=>{const g=c.createGain();g.gain.value=0;g.connect(bus);g.gain.setTargetAtTime(1,c.currentTime+0.3,0.8);return g};
 const file=this.files[name];
-if(file){const g=mk(this.rawBus);const sr=c.createBufferSource();sr.buffer=file;sr.loop=true;sr.connect(g);sr.start(c.currentTime+0.3);this.cur={name,g,src:sr,alive:true};return} // 올린 음악 파일은 무한 반복
+if(file){const m=this.fileMeta[name]||{start:0,gain:1};const now=c.currentTime;
+const g=c.createGain();g.gain.setValueAtTime(0,now);g.gain.setTargetAtTime(m.gain,now+0.05,0.35);g.connect(this.rawBus); // 짧은 단계도 바로 들리게 빠르게 페이드인
+const sr=c.createBufferSource();sr.buffer=file;sr.loop=true;sr.loopStart=m.start;sr.loopEnd=file.duration;sr.connect(g);
+let off=this.pos[name]??m.start;if(off<m.start||off>file.duration-2)off=m.start; // 지난번 멈춘 곳부터 이어서
+const at=now+0.05;sr.start(at,off);this.cur={name,g,src:sr,alive:true,t0:at,off,buf:file,m};return}
 const g=mk(this.bgmBus),gl=mk(this.lowBus);
 const tr=this.buildTrack(name);
 this.cur={name,g,gl,tr,i:0,start:c.currentTime+0.3,alive:true};
@@ -392,6 +398,10 @@ if(g>=1&&b%2===1)ev.push({t:t0+beat*3,k:'thump',f:55,d:.8,v:.3});
 ev.sort((a,b)=>a.t-b.t);return {ev,L,vi}}
 },
 /* --- 음악 파일: 설정에서 올린 파일 → 없으면 저장소 bgm/이름.mp3 → 없으면 위의 합성음 --- */
+// 곡 분석: 앞쪽 무음 길이 + 평균 음량 → 모든 곡을 비슷한 크기로 맞춤
+analyze(b){const x=b.getChannelData(0),sr=b.sampleRate;let st=0;for(let i=0;i<x.length;i+=32){if(Math.abs(x[i])>0.02){st=Math.max(0,i/sr-0.03);break}}st=Math.min(st,10);
+let q=0,n=0;for(let i=Math.floor(st*sr);i<x.length;i+=16){q+=x[i]*x[i];n++}const rms=Math.sqrt(q/Math.max(1,n))||0.1;
+return {start:st,gain:Math.min(3,Math.max(0.25,0.12/rms))}},
 async loadFiles(){for(const [k] of this.BGM_SLOTS)await this.loadFile(k)},
 async loadFile(k){
 if(!this.ctx)return;
@@ -399,6 +409,7 @@ let buf=null,src=null;
 try{const u=await BGMDB.get(k);if(u&&u.blob){buf=await u.blob.arrayBuffer();src='upload:'+u.name}}catch{}
 if(!buf){try{const r=await fetch('bgm/'+k+'.mp3',{cache:'no-cache'});if(r.ok){buf=await r.arrayBuffer();src='repo'}}catch{}}
 let ab=null;if(buf){try{ab=await this.ctx.decodeAudioData(buf)}catch{ab=null}}
+if(ab){this.fileMeta[k]=this.analyze(ab);delete this.pos[k]}
 const had=!!this.files[k];this.files[k]=ab;this.fileSrc[k]=ab?src:null;
 if(this.cur&&this.cur.name===k&&(had||ab)){this.playBgm(null);this.playBgm(k)}
 if(H.showSettings)renderHost();
