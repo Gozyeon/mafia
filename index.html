@@ -826,6 +826,8 @@ function qrSvg(text){try{const q=qrcode(0,'M');q.addData(text);q.make();const n=
   for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))d+=`M${c},${r}h1v1h-1z`;
   return `<svg viewBox="-2 -2 ${n+4} ${n+4}" class="w-24 h-24 shrink-0 rounded-lg" style="background:#fff" shape-rendering="crispEdges"><path d="${d}" fill="#08080a"/></svg>`}catch{return ''}}
 const fmt=t=>`${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`;
+// 초시계 빨간색 기준 (화면 다시 그릴 때와 1초마다 갱신할 때 똑같이 써야 번쩍이지 않음): 투표·찬반투표는 항상 빨강
+const timerRed=t=>['vote','confirm'].includes(G.phase)||t<=(G.phase==='discuss'?30:10);
 function renderHost(){
   if(IS_PLAYER||!G)return;
   document.body.className='ph-'+G.phase;
@@ -860,7 +862,7 @@ function renderHost(){
           <div class="panel p-6 flex flex-col justify-between">
             <div class="flex items-start">
               <div class="${fPh}"><div class="eyebrow">${eb}${day}</div><div class="phase-ko mt-2">${ko}</div></div>
-              ${t!==null?`<div id="timer" class="timer ml-auto ${t<=30?'red':''}">${fmt(t)}</div>`:''}
+              ${t!==null?`<div id="timer" class="timer ml-auto ${timerRed(t)?'red':''}">${fmt(t)}</div>`:''}
             </div>
             ${prog?`<div class="mt-6"><div class="flex justify-between text-sm mute mb-2"><span>${G.phase==='night'?'행동':'투표'}</span><b class="text-white">${pub.doneCount} / ${pub.aliveCount}</b></div><div class="bar"><i style="width:${pub.doneCount/pub.aliveCount*100}%"></i></div></div>`:''}
           </div>
@@ -1072,7 +1074,7 @@ else{
     if(!G?.timerEnd){lastHalf=null;return}const left=G.timerEnd-Date.now();
     const t=Math.max(0,Math.ceil(left/1000));
     if(H.showTest&&t!==H._lastSec){H._lastSec=t;afterHostRender()}
-    const el=$('#timer');if(el){el.textContent=fmt(t);el.className='timer ml-auto '+(t<=(G.phase==='discuss'?30:10)?'red':'')}
+    const el=$('#timer');if(el){el.textContent=fmt(t);el.className='timer ml-auto '+(timerRed(t)?'red':'')}
     // 밤: 1초마다 째깍, 마지막 10초는 0.5초마다 빠르게
     // 밤 째깍 전자음은 뺌 (BGM만)
     if(left>0)return;
