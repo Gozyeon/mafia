@@ -353,12 +353,11 @@ const shownRole=p=>p.role;
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const ro=n=>[0,3,6].includes(n%10)?'으로':'로';
 const nth=n=>['첫','두','세','네','다섯','여섯','일곱','여덟','아홉','열'][n-1]||String(n);
-const DEAD=' 사망한 사람은 이제부터 말할 수 없습니다.';
 const LINES={
   roles:()=>pick(['직업이 배정되었습니다. 옆 사람이 보지 못하게 직업을 확인하세요.','카드가 나눠졌습니다. 이 중에 마피아가 있습니다. 조용히 직업을 확인하세요.']),
   night:k=>{const n=nth(k);return pick([`${n} 번째 밤이 되었습니다. 화면을 가리고 행동을 선택하세요.`,`${n} 번째 밤입니다. 도시가 잠들었습니다. 각자 행동을 선택하세요.`,`어둠이 내려앉았습니다. ${n} 번째 밤. 행동을 선택하세요.`])+' 행동을 마친 사람은 폰을 내려놓고 눈을 감으세요.'},
   morning:()=>pick(['아침이 밝았습니다. 모두 눈을 뜨세요.','해가 떴습니다. 모두 눈을 뜨세요.']),
-  killed:nm=>pick([`간밤에 ${nm}님이 마피아의 습격으로 사망했습니다.`,`${nm}님이 지난밤 마피아의 총에 쓰러졌습니다.`,`${nm}님이 차가운 시신으로 발견되었습니다.`])+DEAD,
+  killed:nm=>pick([`간밤에 ${nm}님이 마피아의 습격으로 사망했습니다.`,`${nm}님이 지난밤 마피아의 총에 쓰러졌습니다.`,`${nm}님이 차가운 시신으로 발견되었습니다.`]),
   saved:nm=>pick([`마피아가 ${nm}님을 노렸지만, 의사가 살려냈습니다.`,`${nm}님이 총에 맞았지만, 의사의 치료로 살아났습니다.`]),
   quiet:()=>pick(['간밤에는 아무 일도 일어나지 않았습니다.','조용한 밤이었습니다. 아무도 죽지 않았습니다.']),
   discuss:()=>pick(['지금부터 3분간 토론을 시작합니다.','토론 시간 3분. 마피아를 찾아내세요.']),
@@ -366,7 +365,7 @@ const LINES={
   accused:(nm,n)=>pick([`${nm}님이 ${n}표로 최다 득표했습니다.`,`최다 득표, ${n}표. ${nm}님입니다.`]),
   defense:nm=>pick([`${nm}님, 30초 동안 최후의 변론을 하세요.`,`${nm}님에게 30초의 변론 시간을 드립니다.`]),
   confirm:nm=>pick([`${nm}님의 처형에 찬성 또는 반대를 선택하세요.`,`${nm}님을 처형할지 결정합니다. 찬성 또는 반대를 선택하세요.`]),
-  executed:(nm,n,y,no)=>`찬성 ${y}, 반대 ${no}. ${nm}님이 처형되었습니다.`+DEAD,
+  executed:(nm,n,y,no)=>`찬성 ${y}, 반대 ${no}. ${nm}님이 처형되었습니다.`,
   spared:(nm,y,no)=>`찬성 ${y}, 반대 ${no}. ${nm}님은 처형을 면했습니다.`,
   soldier:nm=>`총성이 울렸지만, ${nm}님은 쓰러지지 않았습니다. ${nm}님은 군인입니다. 공격을 버텨냈습니다.`,
   politician:nm=>`${nm}님은 정치인입니다. 정치인은 투표로 처형되지 않습니다.`,
@@ -673,7 +672,7 @@ function renderHost(){
         </section>
         <section class="py-2 px-1"><div class="caption fade">${esc(G.caption)}</div></section>
         <section class="panel p-6">
-          <div class="eyebrow mb-5">PLAYERS · ${pub.aliveCount}/${G.players.length}</div>
+          <div class="eyebrow mb-5 flex justify-between"><span>PLAYERS · ${pub.aliveCount}/${G.players.length}</span>${G.players.some(p=>!shownAlive(p))&&G.phase!=='end'?'<span class="red" style="letter-spacing:.1em">사망자는 말할 수 없습니다</span>':''}</div>
           ${G.players.length?`<div class="grid grid-cols-4 md:grid-cols-8 gap-y-6 gap-x-3">${G.players.map(p=>{
             const al=shownAlive(p);
             const st=G.phase==='night'?G.done[p.id]:G.phase==='vote'?(p.id in G.votes):G.phase==='confirm'&&p.id!==G.accused?(p.id in G.cv):null;
@@ -756,7 +755,7 @@ function renderController(el,pid,pub,me,send){
      ${me.team?.length?`<div class="text-sm mt-1 opacity-80">동료 ${me.team.map(x=>esc(x.name)).join(', ')}</div>`:me.role==='traitor'?'<div class="text-sm mt-1 opacity-80">밤마다 마피아를 찾아 접선하세요</div>':''}`
      :`<div class="eyebrow">TAP TO REVEAL</div>`}</div>`;
   const grid=items=>`<div class="grid grid-cols-2 gap-2">${items}</div>`;
-  if(!pl.alive&&pub.phase!=='end'){h+=`<div class="text-center mt-10"><div class="big-ic mute">[[i:ghost]]</div><div class="font-bold mt-3">관전 중</div></div>`}
+  if(!pl.alive&&pub.phase!=='end'){h+=`<div class="text-center mt-10"><div class="big-ic mute">[[i:ghost]]</div><div class="font-bold mt-3">관전 중</div><div class="red text-sm mt-2">사망자는 말할 수 없습니다</div></div>`}
   else if(pub.phase==='lobby')h+=`<div class="text-center mt-10"><div class="timer">${pub.players.length}</div><div class="eyebrow mt-3">PLAYERS</div></div>`;
   else if(pub.phase==='roles')h+=``;
   else if(pub.phase==='night'){
