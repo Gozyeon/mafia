@@ -818,6 +818,8 @@ function renderHost(){
   const pub=pubState();const t=G.timerEnd?Math.max(0,Math.ceil((G.timerEnd-Date.now())/1000)):null;
   const [eb,ko]=PHASE[G.phase];const day=G.round&&!['lobby','end'].includes(G.phase)?' '+String(G.round).padStart(2,'0'):'';
   const online=H.mode!=='local';const prog=['night','vote','confirm'].includes(G.phase);
+  // 단계·자막이 바뀔 때만 등장 애니메이션 (투표 들어올 때마다 다시 그려져도 깜빡이지 않게)
+  const phKey=G.phase+'|'+G.round,fPh=phKey!==H._fPh?'fade':'',fCap=G.caption!==H._fCap?'fade':'';H._fPh=phKey;H._fCap=G.caption;
   $('#app').innerHTML=`
   <div class="max-w-[1400px] mx-auto px-6 py-5">
     <header class="flex items-center gap-3 mb-8">
@@ -842,13 +844,13 @@ function renderHost(){
           </div>
           <div class="panel p-6 flex flex-col justify-between">
             <div class="flex items-start">
-              <div class="fade" key="${G.phase}"><div class="eyebrow">${eb}${day}</div><div class="phase-ko mt-2">${ko}</div></div>
+              <div class="${fPh}"><div class="eyebrow">${eb}${day}</div><div class="phase-ko mt-2">${ko}</div></div>
               ${t!==null?`<div id="timer" class="timer ml-auto ${t<=30?'red':''}">${fmt(t)}</div>`:''}
             </div>
             ${prog?`<div class="mt-6"><div class="flex justify-between text-sm mute mb-2"><span>${G.phase==='night'?'행동':'투표'}</span><b class="text-white">${pub.doneCount} / ${pub.aliveCount}</b></div><div class="bar"><i style="width:${pub.doneCount/pub.aliveCount*100}%"></i></div></div>`:''}
           </div>
         </section>
-        <section class="py-2 px-1"><div class="caption fade">${esc(G.caption)}</div></section>
+        <section class="py-2 px-1"><div class="caption ${fCap}">${esc(G.caption)}</div></section>
         <section class="panel p-6">
           <div class="eyebrow mb-5 flex justify-between"><span>PLAYERS · ${pub.aliveCount}/${G.players.length}</span>${G.players.some(p=>!shownAlive(p))&&G.phase!=='end'?'<span class="red" style="letter-spacing:.1em">사망자는 말할 수 없습니다</span>':''}</div>
           ${G.players.length?`<div class="grid grid-cols-4 md:grid-cols-8 gap-y-6 gap-x-3">${G.players.map(p=>{
