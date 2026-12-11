@@ -49,7 +49,6 @@
   .fade{animation:fade .5s ease} @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
   select,textarea{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:12px}
   input[type=range]{accent-color:var(--txt)}
-  #ytbox{position:fixed;right:12px;bottom:12px;width:200px;height:200px;z-index:50;border-radius:14px;overflow:hidden;display:none;border:1px solid var(--line);opacity:.9}
 </style>
 </head>
 <body>
@@ -132,32 +131,10 @@ function cfgFromHash(){const m=location.hash.match(/cfg=([^&]+)/);if(!m)return n
 function cfgToHash(cfg){return btoa(unescape(encodeURIComponent(JSON.stringify(cfg))))}
 
 /* ================= 오디오 (호스트 전용) ================= */
-/* ================= 유튜브 BGM (설정에 링크를 넣은 단계만, 비우면 기본 BGM) ================= */
-const YT_SLOTS=[['lobby','대기실'],['night','밤'],['day','낮'],['vote','투표'],['winCitizen','시민 승리'],['winMafia','마피아 승리']];
-const YTP={p:null,ready:null,name:null,url:null,bad:{},
-  urlFor(name){const u=(LS.get('ytBgm',{})||{})[name];return u&&!this.bad[u]?u:null},
-  parse(u){try{const x=new URL(u.trim());let id=x.hostname.includes('youtu.be')?x.pathname.slice(1):x.searchParams.get('v')||(x.pathname.match(/\/(?:shorts|embed|live)\/([\w-]{11})/)||[])[1];
-    const t=x.searchParams.get('t')||x.searchParams.get('start')||'0';const start=(+t.replace(/s$/,''))||0;return {id:id||null,list:x.searchParams.get('list'),start}}catch{return null}},
-  load(){if(this.ready)return this.ready;
-    this.ready=new Promise(res=>{window.onYouTubeIframeAPIReady=res;loadScript('https://www.youtube.com/iframe_api').catch(()=>{this.ready=null;const n=this.name;if(this.url)this.bad[this.url]=true;this.stop();Audio.playBgm(n)})}).then(()=>new Promise(res=>{
-      const box=document.createElement('div');box.id='ytbox';box.innerHTML='<div id="ytp"></div>';document.body.appendChild(box);
-      this.p=new YT.Player('ytp',{width:200,height:200,playerVars:{autoplay:1,controls:1,playsinline:1,rel:0},events:{onReady:()=>res(),
-        onStateChange:e=>{if(e.data===0&&!this.list){this.p.seekTo(this.start||0);this.p.playVideo()}},   // 한 곡이면 반복
-        onError:()=>{const n=this.name;if(this.url)this.bad[this.url]=true;this.stop();Audio.playBgm(n)}}})}));   // 재생 불가 영상 → 기본 BGM
-    return this.ready},
-  async play(u,name){if(this.name===name&&this.url===u)return;this.name=name;this.url=u;const v=this.parse(u);if(!v||(!v.id&&!v.list)){this.bad[u]=true;this.name=null;Audio.playBgm(name);return}
-    await this.load();if(this.name!==name)return;this.start=v.start;this.list=!!v.list;
-    if(v.list){this.p.loadPlaylist(v.id?{list:v.list,listType:'playlist'}:{list:v.list,listType:'playlist'});this.p.setLoop(true)}else this.p.loadVideoById({videoId:v.id,startSeconds:v.start});
-    this.vol();$('#ytbox').style.display='block'},
-  stop(){if(!this.name)return;this.name=null;this.url=null;try{this.p&&this.p.stopVideo()}catch{}const b=$('#ytbox');if(b)b.style.display='none'},
-  vol(){try{this.p&&this.p.setVolume&&this.p.setVolume(Math.round((Audio.bgmOn?Audio.bgmVol*Audio.duck:0)*100))}catch{}}
-};
-function saveYt(k,v){const o=LS.get('ytBgm',{})||{};v=v.trim();if(v)o[k]=v;else delete o[k];LS.set('ytBgm',o);delete YTP.bad[v];if(H.audioOn){YTP.name=null;Audio.cur=null;Audio.playBgm(bgmFor(G.phase))}}
-
 const Audio={
   ctx:null,bgmBus:null,sfxBus:null,cur:null,timer:null,duck:1,bgmVol:LS.get('bgmVol',0.55),bgmOn:LS.get('bgmOn',true),
   bgmLevel(){return this.bgmOn?this.bgmVol*this.duck:0},
-  toggleBgm(){this.bgmOn=!this.bgmOn;LS.set('bgmOn',this.bgmOn);YTP.vol();if(this.bgmBus)this.bgmBus.gain.setTargetAtTime(this.bgmLevel(),this.ctx.currentTime,0.3)},
+  toggleBgm(){this.bgmOn=!this.bgmOn;LS.set('bgmOn',this.bgmOn);if(this.bgmBus)this.bgmBus.gain.setTargetAtTime(this.bgmLevel(),this.ctx.currentTime,0.3)},
   init(){
     if(this.ctx){this.ctx.resume();return}
     const c=this.ctx=new (window.AudioContext||window.webkitAudioContext)();
@@ -180,8 +157,8 @@ const Audio={
     this.gunBus=c.createGain();this.gunBus.gain.value=0.9;this.gunBus.connect(gc);this.gunBus.connect(grev);
     const ws=c.createWaveShaper();const cv=new Float32Array(1024);for(let i=0;i<1024;i++){const x=i/511.5-1;cv[i]=Math.tanh(x*4)}ws.curve=cv;this.gunCurve=cv;
   },
-  setVol(v){this.bgmVol=v;LS.set('bgmVol',v);YTP.vol();if(this.bgmBus)this.bgmBus.gain.setTargetAtTime(this.bgmLevel(),this.ctx.currentTime,0.1)},
-  setDuck(on){this.duck=on?0.35:1;YTP.vol();if(this.bgmBus)this.bgmBus.gain.setTargetAtTime(this.bgmLevel(),this.ctx.currentTime,on?0.15:0.6)},
+  setVol(v){this.bgmVol=v;LS.set('bgmVol',v);if(this.bgmBus)this.bgmBus.gain.setTargetAtTime(this.bgmLevel(),this.ctx.currentTime,0.1)},
+  setDuck(on){this.duck=on?0.35:1;if(this.bgmBus)this.bgmBus.gain.setTargetAtTime(this.bgmLevel(),this.ctx.currentTime,on?0.15:0.6)},
   /* --- 음색: 사인/삼각파만 사용 (톱니/사각파 없음 → 지지직거림 없음) --- */
   pad(dest,t,f,d,v){const c=this.ctx;const g=c.createGain();const lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1600;
     g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+Math.min(1.4,d*.4));g.gain.setValueAtTime(v,t+d*.7);g.gain.linearRampToValueAtTime(0,t+d+1.2);
@@ -259,11 +236,8 @@ const Audio={
       const lfo=c.createOscillator();lfo.frequency.value=0.15;const lg=c.createGain();lg.gain.value=250;lfo.connect(lg);lg.connect(f.frequency);
       const g=c.createGain();g.gain.value=0;g.gain.setTargetAtTime(0.05,c.currentTime,0.6);n.connect(f);f.connect(g);g.connect(this.sfxBus);n.start();lfo.start();this._wind={n,lfo,g}}
     else if(!on&&this._wind){const w=this._wind;this._wind=null;w.g.gain.setTargetAtTime(0,c.currentTime,0.8);setTimeout(()=>{try{w.n.stop();w.lfo.stop()}catch{}},4000)}},
-  preview(name){if(!this.ctx)return;YTP.name=null;this.cur&&(this.cur.name=null);this.playBgm(name)},
+  preview(name){if(!this.ctx)return;this.playBgm(null);this.playBgm(name)},
   playBgm(name){
-    const yt=name&&YTP.urlFor(name);
-    if(yt){if(this.cur&&this.ctx){const old=this.cur;old.alive=false;old.g.gain.setTargetAtTime(0,this.ctx.currentTime,0.5);setTimeout(()=>old.g.disconnect(),4000);this.cur=null}YTP.play(yt,name);return}
-    YTP.stop();
     if(!this.ctx||this.cur?.name===name)return;
     const c=this.ctx;
     if(this.cur){const old=this.cur;old.alive=false;old.g.gain.setTargetAtTime(0,c.currentTime,0.5);setTimeout(()=>old.g.disconnect(),4000)}
@@ -756,9 +730,6 @@ function settingsHTML(){
       <button class="btn text-sm" onclick="enableAudio();TTS.say('밤이 되었습니다. 이 중에 마피아가 있습니다.')">[[i:speaker]] 미리듣기</button>
     </div>
     <div class="space-y-4"><div class="eyebrow">SOUND</div>
-      <details class="text-sm" ${Object.keys(LS.get('ytBgm',{})||{}).length?'open':''}><summary class="cursor-pointer">유튜브 BGM <span class="mute">(링크를 넣은 단계는 유튜브로 재생, 비우면 기본 BGM)</span></summary>
-        <div class="space-y-2 mt-3">${YT_SLOTS.map(([k,n])=>`<label class="flex items-center gap-2"><span class="w-20 shrink-0">${n}</span><input class="flex-1 p-2 text-xs rounded-lg" style="background:rgba(255,255,255,.04);border:1px solid var(--line)" placeholder="https://youtu.be/..." value="${esc((LS.get('ytBgm',{})||{})[k]||'')}" onchange="saveYt('${k}',this.value)">${(LS.get('ytBgm',{})||{})[k]?`<button class="btn text-xs" style="padding:.3rem .7rem" onclick="enableAudio();YTP.name=null;Audio.playBgm('${k}')">재생</button>`:''}</label>`).join('')}
-        <div class="mute text-xs">재생목록 링크(list=)도 됩니다. 소유자가 퍼가기를 막은 영상은 재생되지 않아 기본 BGM으로 바뀝니다.</div></div></details>
       <label class="block text-sm">BGM 볼륨<input type="range" min="0" max="1" step="0.05" value="${Audio.bgmVol}" class="w-full" oninput="Audio.setVol(+this.value)"></label>
       <div class="flex flex-wrap gap-2 items-center"><span class="text-sm mute">BGM 미리듣기</span>${[['lobby','대기실'],['night','밤'],['day','낮'],['vote','투표']].map(([k,n])=>`<button class="btn text-sm" onclick="enableAudio();Audio.preview('${k}')">${n}</button>`).join('')}</div>
       <div class="flex gap-2"><button class="btn text-sm" onclick="enableAudio();Audio.sfx('gun')">총성</button><button class="btn text-sm" onclick="enableAudio();Audio.sfx('save')">치료</button></div>
@@ -768,8 +739,7 @@ function settingsHTML(){
         <button class="btn text-sm" onclick="localStorage.removeItem('fbConfig');renderHost()">삭제</button></div></details>
     </div></div>`;
 }
-function bgmFor(ph){return {lobby:'lobby',roles:'lobby',night:'night',day:'day',discuss:'day',vote:'vote',defense:'vote',confirm:'vote',voteResult:'vote',end:G.winner==='mafia'?'winMafia':'winCitizen'}[ph]}
-function enableAudio(){Audio.init();H.audioOn=true;Audio.playBgm(bgmFor(G.phase));renderHost()}
+function enableAudio(){Audio.init();H.audioOn=true;const map={lobby:'lobby',roles:'lobby',night:'night',day:'day',discuss:'day',vote:'vote',defense:'vote',confirm:'vote',voteResult:'vote',end:G.winner==='mafia'?'winMafia':'winCitizen'};Audio.playBgm(map[G.phase]);renderHost()}
 
 /* ================= 플레이어 컨트롤러 렌더 (폰/가상 공용) ================= */
 const revealed={};const pendingVote={};const pendingCv={};
