@@ -747,7 +747,7 @@ function fillBots(){while(G.phase==='lobby'&&G.players.length<G.target)addBot()}
 function pubState(){
   const end=G.phase==='end';const shown=G.players.filter(shownAlive);
   const doneCount=G.phase==='night'?alive().filter(p=>G.done[p.id]).length:G.phase==='vote'?alive().filter(p=>p.id in G.votes).length:G.phase==='confirm'?cvVoters().filter(p=>p.id in G.cv).length:0;
-  return {now:Date.now(),pin:G.pin,phase:G.phase,round:G.round,caption:G.caption,timerEnd:G.timerEnd,winner:G.winner,revote:G.revote,cands:G.cands,tally:G.tally,noDoubleSelf:G.noDoubleSelf,
+  return {now:Date.now(),pin:G.pin,phase:G.phase,round:G.round,caption:G.caption,timerEnd:G.timerEnd,winner:G.winner,revote:G.revote,cands:G.cands,tally:G.tally,noDoubleSelf:G.noDoubleSelf,target:G.phase==='lobby'?Object.values(G.roles||{}).reduce((a,b)=>a+b,0):0,
     accused:G.accused,
     players:G.players.map(p=>({id:p.id,name:p.name,alive:shownAlive(p),role:end?p.role:(G.revealed||{})[p.id]||null})),
     doneCount,aliveCount:G.phase==='confirm'?cvVoters().length:shown.length};
@@ -876,7 +876,7 @@ function controlsHTML(){
       <div class="flex flex-wrap gap-x-5 gap-y-3">${ROLE_ORDER.map(r=>`<div class="flex items-center gap-2"><span class="${ROLE[r].c} font-bold" ${r==='special'?'title="군인 또는 정치인 중 랜덤"':''}>${ROLE[r].n}</span>
         <button class="step" onclick="G.roles.${r}=Math.max(0,G.roles.${r}-1);commit()">−</button><b class="w-4 text-center">${G.roles[r]}</b><button class="step" onclick="G.roles.${r}++;commit()">+</button></div>`).join('')}</div>
       <label class="flex items-center gap-2 text-sm mute"><input type="checkbox" ${G.noDoubleSelf?'checked':''} onchange="G.noDoubleSelf=this.checked;commit()">의사 연속 자가치료 금지</label>
-      <span class="text-sm ${total===G.players.length?'mute':'red'}">${total}/${G.players.length}</span>
+      <span class="text-sm ${total===G.players.length?'mute':'red'}">${G.players.length}/${total}명</span>
       <button class="btn btn-red ml-auto text-lg px-8" ${G.players.length<4?'disabled':''} onclick="if(Object.values(G.roles).reduce((a,b)=>a+b,0)!==G.players.length){if(!confirm('직업 수 합계와 인원이 달라요. '+G.players.length+'인 기본 구성으로 바꿔서 시작할까요?'))return;G.roles={...(BAL[G.players.length]||G.roles)}}startGame()">[[i:play]] 시작</button></div>`}
   if(G.phase==='end')return `<button class="btn btn-gold text-lg px-8" onclick="restartSame()">[[i:refresh]] 같은 멤버로 재시작</button>`;
   let h='';
@@ -936,7 +936,9 @@ function renderController(el,pid,pub,me,send){
      :`<div class="eyebrow">TAP TO REVEAL</div>`}</div>`;
   const grid=items=>`<div class="grid grid-cols-2 gap-2">${items}</div>`;
   if(!pl.alive&&pub.phase!=='end'){h+=`<div class="text-center mt-10"><div class="big-ic mute">[[i:ghost]]</div><div class="font-bold mt-3">관전 중</div><div class="red text-sm mt-2">사망자는 말할 수 없습니다</div></div>`}
-  else if(pub.phase==='lobby')h+=`<div class="text-center mt-10"><div class="timer">${pub.players.length}</div><div class="eyebrow mt-3">PLAYERS</div></div>`;
+  else if(pub.phase==='lobby')h+=`<div class="flex items-center mb-3"><b>입장한 사람</b><span class="ml-auto font-bold tabular-nums">${pub.players.length}${pub.target?' / '+pub.target:''}</span></div>`+
+    `<div class="grid grid-cols-2 gap-2">${pub.players.map(p=>`<div class="pick" style="cursor:default${p.id===pid?';border-color:var(--gold)':''}">${esc(p.name)}${p.id===pid?' <span class="text-xs mute">(나)</span>':''}</div>`).join('')}</div>`+
+    `<div class="text-center text-xs mute mt-4">진행자가 시작할 때까지 기다려 주세요</div>`;
   else if(pub.phase==='roles')h+=``;
   else if(pub.phase==='night'){
     const hunt=me.role==='traitor'&&!me.linked&&pub.round>=2;   // 첫날 밤은 다른 사람처럼 의심되는 사람만 고름
