@@ -493,7 +493,9 @@ ${(Audio.fileSrc[k]||'').startsWith('upload:')?`<button class="btn" onclick="bgm
 </div>`).join('')}</div></div>`}
 /* ================= TTS (호스트 전용) ================= */
 const TTS={
-  q:[],busy:false,rate:LS.get('ttsRate2',0.9),pitch:LS.get('ttsPitch2',0.55),voiceName:LS.get('ttsVoice',''),
+  q:[],busy:false,after:[],
+  whenDone(fn){if(!('speechSynthesis' in window)||(!this.busy&&!this.q.length))return fn();this.after.push(fn)},   // 말이 다 끝나면 실행
+  rate:LS.get('ttsRate2',0.9),pitch:LS.get('ttsPitch2',0.55),voiceName:LS.get('ttsVoice',''),
   voices(){return (speechSynthesis.getVoices()||[]).filter(v=>/^ko/i.test(v.lang))},
   best(){const vs=this.voices();if(this.voiceName){const v=vs.find(v=>v.name===this.voiceName);if(v)return v}
     const sc=v=>(/InJoon|Hyunsu|Male|남성/i.test(v.name)?6:0)+(/Natural|Neural|Online/i.test(v.name)?4:0)+(/Google/i.test(v.name)?2:0);   // 낮은 남성 목소리 우선
@@ -503,7 +505,7 @@ const TTS={
     const u=new SpeechSynthesisUtterance(this.q.shift());u.lang='ko-KR';u.rate=this.rate;u.pitch=this.pitch;u.volume=1;
     const v=this.best();if(v)u.voice=v;
     u.onstart=()=>{Audio.setDuck(true);if(!['vote','confirm','voteResult','defense'].includes(G&&G.phase))Audio.wind(true)};   // 투표 단계에서는 바람 소리 없음
-    const done=()=>{this.busy=false;if(!this.q.length){Audio.setDuck(false);Audio.wind(false)}setTimeout(()=>this.next(),120)};
+    const done=()=>{this.busy=false;if(!this.q.length){Audio.setDuck(false);Audio.wind(false);const a=this.after;this.after=[];a.forEach(f=>{try{f()}catch{}})}setTimeout(()=>this.next(),120)};
     u.onend=done;u.onerror=done;speechSynthesis.speak(u)}
 };
 if('speechSynthesis' in window)speechSynthesis.onvoiceschanged=()=>{if(!IS_PLAYER&&H.showSettings)renderHost()};
@@ -575,14 +577,14 @@ function handleMsg(m){
     G.done[p.id]=true;
     if(p.role==='police'){const t=P(G.picks[p.id]);G.police[p.id]=[...(G.police[p.id]||[]),{round:G.round,name:t.name,mafia:t.role==='mafia'}]}
     if(p.role==='traitor'&&!linked(p)&&G.round>=2){const t=P(G.picks[p.id]);const hit=t.role==='mafia';G.tsearch[p.id]=[...(G.tsearch[p.id]||[]),{round:G.round,name:t.name,hit}];if(hit)G.contact[p.id]=G.round}
-    commit();if(alive().every(x=>G.done[x.id]))later(resolveNight,1200);return;
+    commit();if(alive().every(x=>G.done[x.id]))later(resolveNight,2000);return;
   }
   if(m.type==='vote'&&G.phase==='vote'&&!(p.id in G.votes)){
     if(m.target!=='abstain'&&(!(G.cands||[]).includes(m.target)||m.target===p.id))return;
-    G.votes[p.id]=m.target;commit();if(alive().every(x=>x.id in G.votes))later(tallyVotes,800);return;
+    G.votes[p.id]=m.target;commit();if(alive().every(x=>x.id in G.votes))later(tallyVotes,2000);return;
   }
   if(m.type==='cv'&&G.phase==='confirm'&&p.id!==G.accused&&!(p.id in G.cv)){
-    G.cv[p.id]=!!m.yes;commit();if(cvVoters().every(x=>x.id in G.cv))later(resolveConfirm,800);
+    G.cv[p.id]=!!m.yes;commit();if(cvVoters().every(x=>x.id in G.cv))later(resolveConfirm,2000);
   }
 }
 
@@ -601,7 +603,7 @@ function startGame(){
 }
 function startNight(){
   clearLater();G.round++;Object.assign(G,{phase:'night',picks:{},done:{},timerEnd:Date.now()+NIGHT_SEC*1000,tally:null,hideDead:null,accused:null,cv:{},cvResult:null});
-  Audio.playBgm('night');Audio.sfx('night');
+  Audio.playBgm('night');   // 밤 시작 종소리(전자음) 뺌
   TTS.say(LINES.night(G.round));
   commit();scheduleBots();
 }
@@ -653,8 +655,11 @@ function tallyVotes(){
   later(startDefense,4500);
 }
 function startDefense(){
-  clearLater();G.phase='defense';G.timerEnd=Date.now()+DEFENSE_SEC*1000;
+  clearLater();G.phase='defense';G.timerEnd=0;
   Audio.playBgm(null);TTS.say(LINES.defense(P(G.accused).name));commit();
+  // 진행자 멘트가 끝나갈 때 카운트다운 시작 (말이 안 끝나도 12초 뒤엔 시작)
+  const acc=G.accused,go=()=>{if(G.phase==='defense'&&G.accused===acc&&!G.timerEnd){G.timerEnd=Date.now()+DEFENSE_SEC*1000;commit()}};
+  TTS.whenDone(()=>setTimeout(go,300));later(go,12000);
 }
 function startConfirm(){
   if(G.phase!=='defense')return;clearLater();
@@ -706,10 +711,10 @@ function kickPlayer(id){
   delete G.errors[id];   // 게임 도중엔 관전자로 남김
   TTS.say(`${p.name}님이 게임에서 나갔습니다.`);commit();
   if(winnerNow()){clearLater();checkWin();return}
-  if(G.phase==='night'&&alive().every(x=>G.done[x.id]))later(resolveNight,1200);
-  else if(G.phase==='vote'&&alive().every(x=>x.id in G.votes))later(tallyVotes,800);
+  if(G.phase==='night'&&alive().every(x=>G.done[x.id]))later(resolveNight,2000);
+  else if(G.phase==='vote'&&alive().every(x=>x.id in G.votes))later(tallyVotes,2000);
   else if((G.phase==='defense'||G.phase==='confirm')&&G.accused===id){clearLater();later(startNight,4000)}
-  else if(G.phase==='confirm'&&cvVoters().every(x=>x.id in G.cv))later(resolveConfirm,800);
+  else if(G.phase==='confirm'&&cvVoters().every(x=>x.id in G.cv))later(resolveConfirm,2000);
 }
 function forceNext(){
   const ph=G.phase;
@@ -717,7 +722,7 @@ function forceNext(){
   else if(ph==='vote')tallyVotes();else if(ph==='defense')startConfirm();else if(ph==='confirm')resolveConfirm();else if(ph==='voteResult')startNight();
 }
 // 대기실로 돌아가기: 방(PIN)과 입장한 사람은 그대로, 게임만 처음 상태로
-function backToLobby(){clearLater();TTS.q=[];try{speechSynthesis.cancel()}catch{}
+function backToLobby(){clearLater();TTS.q=[];TTS.after=[];try{speechSynthesis.cancel()}catch{}
   G.players.forEach(p=>{p.alive=true;p.role=null});
   Object.assign(G,{phase:'lobby',round:0,picks:{},done:{},police:{},votes:{},revote:false,cands:null,tally:null,lastSelf:{},timerEnd:0,winner:null,
     hideDead:null,accused:null,accusedVotes:0,cv:{},cvResult:null,contact:{},tsearch:{},shield:{},revealed:{},caption:'대기실로 돌아왔습니다. 준비되면 시작하세요.'});
@@ -1066,7 +1071,7 @@ else{
     if(H.showTest&&t!==H._lastSec){H._lastSec=t;afterHostRender()}
     const el=$('#timer');if(el){el.textContent=fmt(t);el.className='timer ml-auto '+(t<=(G.phase==='discuss'?30:10)?'red':'')}
     // 밤: 1초마다 째깍, 마지막 10초는 0.5초마다 빠르게
-    if(G.phase==='night'&&left>0){const half=Math.floor(left/500);if(half!==lastHalf){lastHalf=half;const fast=left<=10000;if(fast||half%2===1)Audio.sfx('tick',fast)}}
+    // 밤 째깍 전자음은 뺌 (BGM만)
     if(left>0)return;
     if(G.phase==='discuss'){G.timerEnd=0;startVote(false)}
     else if(G.phase==='roles'){G.timerEnd=0;startNight()}
@@ -1076,6 +1081,7 @@ else{
     else if(G.phase==='confirm'){G.timerEnd=0;resolveConfirm()} // 시간 초과: 안 한 사람은 반대
   },100);
   // 밤이 아닌데 남아 있던 진행 예약 복구 (노트북 새로고침 대비)
+  if(G.phase==='defense'&&!G.timerEnd){G.timerEnd=Date.now()+DEFENSE_SEC*1000;commit()}
   if(['day','voteResult'].includes(G.phase))setTimeout(()=>{
     if(!['day','voteResult'].includes(G.phase))return;
     if(winnerNow()){checkWin();return}   // 승리 확정 직후 새로고침된 경우
