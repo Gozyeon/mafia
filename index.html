@@ -506,7 +506,7 @@ const TTS={
   next(){if(this.busy||!this.q.length)return;this.busy=true;
     const u=new SpeechSynthesisUtterance(this.q.shift());u.lang='ko-KR';u.rate=this.rate;u.pitch=this.pitch;u.volume=1;
     const v=this.best();if(v)u.voice=v;
-    u.onstart=()=>{Audio.setDuck(true);if(!['vote','confirm','voteResult','defense'].includes(G&&G.phase))Audio.wind(true)};   // 투표 단계에서는 바람 소리 없음
+    u.onstart=()=>{Audio.setDuck(true)};   // 바람 소리 없음 (모든 단계)
     const done=()=>{this.busy=false;if(!this.q.length){Audio.setDuck(false);Audio.wind(false);const a=this.after;this.after=[];a.forEach(f=>{try{f()}catch{}})}setTimeout(()=>this.next(),120)};
     u.onend=done;u.onerror=done;speechSynthesis.speak(u)}
 };
