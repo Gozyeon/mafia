@@ -350,8 +350,8 @@ const ro=n=>[0,3,6].includes(n%10)?'으로':'로';
 const nth=n=>['첫','두','세','네','다섯','여섯','일곱','여덟','아홉','열'][n-1]||String(n);
 const LINES={
   roles:()=>pick(['카드가 돌려졌습니다. 이 도시 어딘가에 마피아가 숨어 있습니다. 옆 사람 눈치 보지 말고, 조용히 직업을 확인하세요.','직업이 배정되었습니다. 지금 웃고 있는 사람, 혹시 마피아 아닌가요? 화면을 가리고 확인하세요.','운명의 카드가 나눠졌습니다. 오늘 밤, 누군가는 거짓말을 시작합니다. 조용히 직업을 확인하세요.']),
-  night:k=>{const n=nth(k);return pick([`${n} 번째 밤이 찾아왔습니다. 도시의 불이 하나둘 꺼집니다. 옆 사람이 못 보게 화면을 가리고 스마트폰을 확인하세요.`,`${n} 번째 밤입니다. 골목 어딘가에서 발소리가 들립니다. 화면을 가리세요. 남의 폰은 절대 엿보지 마세요.`,`어둠이 내려앉았습니다. ${n} 번째 밤. 누군가는 오늘 밤 잠들지 못합니다. 각자 스마트폰에서 행동을 선택하세요.`,`${n} 번째 밤. 숨소리도 조심하세요. 마피아가 움직이기 시작했습니다. 표정 관리하면서 화면을 보세요.`])},
-  morning:()=>pick(['아침이 밝았습니다. 모두 스마트폰을 내려놓아 주세요. 과연, 모두 무사할까요?','해가 떴습니다. 스마트폰에서 눈을 떼주세요. 밤사이 도시에 무슨 일이 있었는지 확인하겠습니다.','긴 밤이 끝났습니다. 스마트폰을 내려놓고 서로의 얼굴을 확인하세요. 옆자리, 아직 비어 있지 않죠?']),
+  night:k=>{const n=nth(k);const tail=' 행동을 마친 사람은 폰을 내려놓고 눈을 감아주세요.';return pick([`${n} 번째 밤이 찾아왔습니다. 도시의 불이 하나둘 꺼집니다. 옆 사람이 못 보게 스마트폰을 확인하세요.`,`${n} 번째 밤입니다. 골목 어딘가에서 발소리가 들립니다. 화면을 가리고, 남의 폰은 절대 엿보지 마세요.`,`어둠이 내려앉았습니다. ${n} 번째 밤. 누군가는 오늘 밤 잠들지 못합니다. 각자 스마트폰에서 행동을 선택하세요.`,`${n} 번째 밤. 숨소리도 조심하세요. 마피아가 움직이기 시작했습니다. 표정 관리하면서 화면을 보세요.`])+tail},
+  morning:()=>pick(['아침이 밝았습니다. 모두 눈을 떠주세요. 과연, 모두 무사할까요?','해가 떴습니다. 모두 눈을 떠주세요. 밤사이 도시에 무슨 일이 있었는지 확인하겠습니다.','긴 밤이 끝났습니다. 천천히 눈을 뜨고 서로의 얼굴을 확인하세요. 옆자리, 아직 비어 있지 않죠?']),
   killed:nm=>pick([`간밤에 ${nm}님이 마피아의 습격을 받아 사망했습니다. 마지막 말은, 남기지 못했습니다.`,`안타깝게도 ${nm}님이 차가운 골목에서 발견되었습니다. 범인은, 지금 이 자리에 있습니다.`,`${nm}님이 지난밤 마피아의 총에 쓰러졌습니다. ${nm}님, 그동안 수고 많으셨습니다.`,`${nm}님의 집 문이 열려 있었습니다. 그리고 ${nm}님은, 다시 일어나지 못했습니다.`]),
   saved:nm=>pick([`간밤에 마피아가 ${nm}님을 노렸습니다. 하지만 의사가 한발 빨랐습니다! ${nm}님, 살아났습니다!`,`총성이 울렸지만, ${nm}님은 의사의 응급처치로 기적처럼 숨을 되찾았습니다!`,`마피아의 계획은 실패했습니다. 의사가 ${nm}님을 지켜냈습니다. 마피아, 지금 꽤 당황했겠네요.`]),
   quiet:()=>pick(['간밤에는 아무 일도 일어나지 않았습니다. 너무 조용해서, 오히려 더 수상합니다.','조용한 밤이었습니다. 아무도 다치지 않았습니다. 마피아가 잠이라도 잔 걸까요?','이상하리만큼 고요한 밤이었습니다. 폭풍 전의 고요일지도 모릅니다.']),
@@ -757,7 +757,7 @@ function renderController(el,pid,pub,me,send){
     if(me.role==='traitor'&&!me.linked)h+=`<div class="mb-4 p-3 rounded-2xl text-center text-sm" style="border:1px solid var(--line)">한 명을 지목해 <b class="red">마피아</b>를 찾으세요.<br><span class="mute">찾으면 마피아 팀에 합류합니다</span></div>`;
     const label=me.role==='traitor'&&!me.linked?'마피아라고 생각되는 사람':({mafia:'제거할 대상',police:'조사할 대상',doctor:'보호할 대상'}[me.role]||'의심되는 사람');
     const list=pub.players.filter(p=>p.alive&&(p.id!==pid||me.role==='doctor'));
-    if(me.done){h+=`<div class="text-center mt-6"><div class="big-ic em">[[i:check]]</div><div class="font-bold mt-2">완료</div><div class="mute text-sm mt-1">${pub.doneCount} / ${pub.aliveCount}</div></div>`;
+    if(me.done){h+=`<div class="text-center mt-6"><div class="big-ic em">[[i:check]]</div><div class="font-bold mt-2">완료</div><div class="mute text-sm mt-1">${pub.doneCount} / ${pub.aliveCount}</div><div class="text-sm mt-4">폰을 내려놓고 눈을 감아주세요</div></div>`;
       const last=me.police?.[me.police.length-1];
       const ts=me.tsearch?.[me.tsearch.length-1];
       if(me.role==='traitor'&&ts&&ts.round===pub.round)h+=`<div class="mt-6 p-5 rounded-2xl text-center" style="background:${ts.hit?'#3a0f12':'#16161b'}"><div class="text-sm opacity-80">${esc(ts.name)}</div><div class="text-2xl font-black mt-1 ${ts.hit?'red':'mute'}">${ts.hit?'접선 성공':'마피아 아님'}</div>${ts.hit?'<div class="text-sm opacity-80 mt-1">이제 마피아 팀입니다</div>':''}</div>`;
