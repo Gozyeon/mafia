@@ -134,7 +134,10 @@ function cfgToHash(cfg){return btoa(unescape(encodeURIComponent(JSON.stringify(c
 const Audio={
   ctx:null,bgmBus:null,sfxBus:null,cur:null,timer:null,duck:1,bgmVol:LS.get('bgmVol',0.55),bgmOn:LS.get('bgmOn',true),
   bgmLevel(){return this.bgmOn?this.bgmVol*this.duck:0},
-  toggleBgm(){this.bgmOn=!this.bgmOn;LS.set('bgmOn',this.bgmOn);if(this.bgmBus)this.bgmBus.gain.setTargetAtTime(this.bgmLevel(),this.ctx.currentTime,0.3)},
+files:{},fileSrc:{},
+BGM_SLOTS:[['lobby','대기실'],['night','밤'],['day','낮'],['vote','투표'],['defense','최후의 변론']],
+_lv(tc){if(!this.ctx)return;const v=this.bgmLevel(),now=this.ctx.currentTime;if(this.bgmBus)this.bgmBus.gain.setTargetAtTime(v,now,tc);if(this.lowBus)this.lowBus.gain.setTargetAtTime(v,now,tc);if(this.rawBus)this.rawBus.gain.setTargetAtTime(v*.75,now,tc)},
+  toggleBgm(){this.bgmOn=!this.bgmOn;LS.set('bgmOn',this.bgmOn);this._lv(0.3)},
   init(){
     if(this.ctx){this.ctx.resume();return}
     const c=this.ctx=new (window.AudioContext||window.webkitAudioContext)();
@@ -156,9 +159,14 @@ const Audio={
     const grev=c.createConvolver();grev.buffer=gir;const gwet=c.createGain();gwet.gain.value=0.45;grev.connect(gwet);gwet.connect(gc);
     this.gunBus=c.createGain();this.gunBus.gain.value=0.9;this.gunBus.connect(gc);this.gunBus.connect(grev);
     const ws=c.createWaveShaper();const cv=new Float32Array(1024);for(let i=0;i<1024;i++){const x=i/511.5-1;cv[i]=Math.tanh(x*4)}ws.curve=cv;this.gunCurve=cv;
+// 저음 악기(베이스·심장박동·드론)는 하이패스를 거치지 않게 / 음악 파일은 필터 없이 그대로
+const llp=c.createBiquadFilter();llp.type='lowpass';llp.frequency.value=2500;llp.connect(comp);
+this.lowBus=c.createGain();this.lowBus.gain.value=this.bgmLevel();this.lowBus.connect(llp);
+this.rawBus=c.createGain();this.rawBus.gain.value=this.bgmLevel()*.75;this.rawBus.connect(comp);
+this.loadFiles();
   },
-  setVol(v){this.bgmVol=v;LS.set('bgmVol',v);if(this.bgmBus)this.bgmBus.gain.setTargetAtTime(this.bgmLevel(),this.ctx.currentTime,0.1)},
-  setDuck(on){this.duck=on?0.35:1;if(this.bgmBus)this.bgmBus.gain.setTargetAtTime(this.bgmLevel(),this.ctx.currentTime,on?0.15:0.6)},
+  setVol(v){this.bgmVol=v;LS.set('bgmVol',v);this._lv(0.1)},
+  setDuck(on){this.duck=on?0.35:1;this._lv(on?0.15:0.6)},
   /* --- 음색: 사인/삼각파만 사용 (톱니/사각파 없음 → 지지직거림 없음) --- */
   pad(dest,t,f,d,v){const c=this.ctx;const g=c.createGain();const lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1600;
     g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+Math.min(1.4,d*.4));g.gain.setValueAtTime(v,t+d*.7);g.gain.linearRampToValueAtTime(0,t+d+1.2);
@@ -196,6 +204,7 @@ const Audio={
     winMafia:[{bpm:62,prog:[[62,65,69],[58,62,65],[55,58,62],[57,61,64],[62,65,69],[58,62,65],[56,59,62],[57,61,64]],scale:[74,77,79,81,82,86],arp:'sine',arpV:.05,padV:.055,dens:.45,pat:'up'}]
   },
   buildTrack(name,avoid,looped){
+if(this.GEN[name])return this.GEN[name].call(this,avoid,looped);
     const mf=m=>440*Math.pow(2,(m-69)/12);
     let s=(Math.random()*2147483647)|0;const rnd=()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
     const list=this.BGM[name];let vi=Math.floor(Math.random()*list.length);if(list.length>1&&vi===avoid)vi=(vi+1)%list.length;
@@ -238,31 +247,163 @@ const Audio={
     else if(!on&&this._wind){const w=this._wind;this._wind=null;w.g.gain.setTargetAtTime(0,c.currentTime,0.8);setTimeout(()=>{try{w.n.stop();w.lfo.stop()}catch{}},4000)}},
   preview(name){if(!this.ctx)return;this.playBgm(null);this.playBgm(name)},
   playBgm(name){
-    if(!this.ctx||this.cur?.name===name)return;
-    const c=this.ctx;
-    if(this.cur){const old=this.cur;old.alive=false;old.g.gain.setTargetAtTime(0,c.currentTime,0.5);setTimeout(()=>old.g.disconnect(),4000)}
-    if(!name){this.cur=null;return}
-    const g=c.createGain();g.gain.value=0;g.connect(this.bgmBus);g.gain.setTargetAtTime(1,c.currentTime+0.3,0.8);
-    const tr=this.buildTrack(name);
-    const cur=this.cur={name,g,tr,i:0,start:c.currentTime+0.3,alive:true};
-    clearInterval(this.timer);
-    this.timer=setInterval(()=>{
-      const x=this.cur;if(!x||!x.alive)return;
-      while(true){
-        if(x.i>=x.tr.ev.length){x.start+=x.tr.L;x.tr=this.buildTrack(x.name,x.tr.vi,true);x.i=0}   // 1분마다 새 변주
-        const e=x.tr.ev[x.i];const at=x.start+e.t;
-        if(at>c.currentTime+0.5)break;
-        if(at>=c.currentTime-0.05){
-          if(e.k==='pad')this.pad(x.g,at,e.f,e.d,e.v);
-          else if(e.k==='pluck')this.pluck(x.g,at,e.f,e.d,e.v,e.ty);
-          else if(e.k==='hat')this.hat(x.g,at,e.v);
-          else this.bell(x.g,at,e.f,e.v,2);
-        }
-        x.i++;
-      }
-    },120);
-  },
-  noise(sec){const c=this.ctx;if(!this._nb||this._nb.duration<sec){const b=c.createBuffer(1,c.sampleRate*sec,c.sampleRate);const x=b.getChannelData(0);for(let i=0;i<x.length;i++)x[i]=Math.random()*2-1;this._nb=b}return this._nb},
+if(!this.ctx||this.cur?.name===name)return;
+const c=this.ctx;
+if(this.cur){const old=this.cur;old.alive=false;[old.g,old.gl].forEach(n=>n&&n.gain.setTargetAtTime(0,c.currentTime,0.5));setTimeout(()=>{try{old.src&&old.src.stop()}catch{}[old.g,old.gl].forEach(n=>{try{n&&n.disconnect()}catch{}})},4000)}
+if(!name){this.cur=null;return}
+const mk=bus=>{const g=c.createGain();g.gain.value=0;g.connect(bus);g.gain.setTargetAtTime(1,c.currentTime+0.3,0.8);return g};
+const file=this.files[name];
+if(file){const g=mk(this.rawBus);const sr=c.createBufferSource();sr.buffer=file;sr.loop=true;sr.connect(g);sr.start(c.currentTime+0.3);this.cur={name,g,src:sr,alive:true};return} // 올린 음악 파일은 무한 반복
+const g=mk(this.bgmBus),gl=mk(this.lowBus);
+const tr=this.buildTrack(name);
+this.cur={name,g,gl,tr,i:0,start:c.currentTime+0.3,alive:true};
+clearInterval(this.timer);
+this.timer=setInterval(()=>{
+const x=this.cur;if(!x||!x.alive||x.src)return;
+while(true){
+if(x.i>=x.tr.ev.length){x.start+=x.tr.L;x.tr=this.buildTrack(x.name,x.tr.vi,true);x.i=0} // 한 바퀴 끝나면 새 변주
+const e=x.tr.ev[x.i];const at=x.start+e.t;
+if(at>c.currentTime+0.5)break;
+if(at>=c.currentTime-0.05)this.playEv(e,x,at);
+x.i++;
+}
+},120);
+},
+playEv(e,x,at){const d=x.g,lo=x.gl||x.g;
+if(e.k==='pad')return this.pad(d,at,e.f,e.d,e.v);
+if(e.k==='pluck')return this.pluck(d,at,e.f,e.d,e.v,e.ty);
+if(e.k==='hat')return this.hat(d,at,e.v);
+if(e.k==='bell')return this.bell(d,at,e.f,e.v,2);
+const fn=this.INS[e.k];if(fn)fn.call(this,e,at,d,lo);
+},
+/* --- 실제 악기 느낌의 음색들 --- */
+INS:{
+// 업라이트 베이스: 손가락으로 튕기는 둥근 저음
+bass(e,t,d,lo){const c=this.ctx;const g=c.createGain();const f=c.createBiquadFilter();f.type='lowpass';f.frequency.setValueAtTime(1300,t);f.frequency.exponentialRampToValueAtTime(380,t+0.25);
+g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(e.v,t+0.012);g.gain.exponentialRampToValueAtTime(e.v*0.45,t+0.16);g.gain.exponentialRampToValueAtTime(0.0008,t+e.d);
+['triangle','sine'].forEach(ty=>{const o=c.createOscillator();o.type=ty;o.frequency.value=e.f;o.connect(f);o.start(t);o.stop(t+e.d+0.05)});f.connect(g);g.connect(lo)},
+// 브러시 드럼: 스윽(긴 어택) / 탁(짧은 어택)
+brush(e,t,d){const c=this.ctx;const n=c.createBufferSource();n.buffer=this.noise(1);const f=c.createBiquadFilter();f.type='bandpass';f.frequency.value=e.f||3000;f.Q.value=0.6;
+const g=c.createGain();const dd=e.d||0.2;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(e.v,t+(e.a||0.02));g.gain.exponentialRampToValueAtTime(0.0005,t+dd);
+n.connect(f);f.connect(g);g.connect(d);n.start(t,Math.random()*0.5);n.stop(t+dd+0.05)},
+// 킥·심장박동·팀파니: 음정이 떨어지는 사인파
+thump(e,t,d,lo){const c=this.ctx;const o=c.createOscillator();o.type='sine';o.frequency.setValueAtTime(e.f*2.2,t);o.frequency.exponentialRampToValueAtTime(e.f,t+0.09);
+const g=c.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(e.v,t+0.006);g.gain.exponentialRampToValueAtTime(0.0008,t+e.d);o.connect(g);g.connect(lo);o.start(t);o.stop(t+e.d+0.05)},
+// 시계 초침: 짧고 마른 '틱'
+tick(e,t,d){const c=this.ctx;const n=c.createBufferSource();n.buffer=this.noise(1);const f=c.createBiquadFilter();f.type='bandpass';f.frequency.value=e.f||2500;f.Q.value=9;
+const g=c.createGain();g.gain.setValueAtTime(e.v,t);g.gain.exponentialRampToValueAtTime(0.0005,t+0.035);n.connect(f);f.connect(g);g.connect(d);n.start(t,Math.random()*0.5);n.stop(t+0.05)},
+// 활로 켜는 현악기(첼로·바이올린): 비브라토 + 부드러운 어택
+str(e,t,d){const c=this.ctx;const g=c.createGain();const lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=e.lp||2200;lp.Q.value=0.8;
+const a=e.a??Math.min(1.2,e.d*.35),r=e.r??0.8,end=t+e.d+r+0.1;
+g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(e.v,t+a);if(e.cres)g.gain.linearRampToValueAtTime(e.v*e.cres,t+e.d);else g.gain.setValueAtTime(e.v,t+Math.max(a,e.d));g.gain.linearRampToValueAtTime(0,t+e.d+r);
+const lfo=c.createOscillator();lfo.frequency.value=e.vib||5;const lg=c.createGain();lg.gain.value=e.vd??(e.f*0.006);lfo.connect(lg);
+(e.det||[-7,7]).forEach(ct=>{const o=c.createOscillator();o.type='triangle';o.frequency.setValueAtTime(e.f,t);if(e.slide)o.frequency.linearRampToValueAtTime(e.slide,t+e.d);o.detune.value=ct;lg.connect(o.frequency);o.connect(lp);o.start(t);o.stop(end)});
+lfo.start(t);lfo.stop(end);lp.connect(g);g.connect(d)},
+// 피아노: 배음이 빨리 사라지는 타건음
+piano(e,t,d){[[1,1,1],[2,.35,.5],[3,.15,.3],[4.02,.06,.2]].forEach(([m,a,dd])=>this.pluck(d,t,e.f*m,e.d*dd,e.v*a,m===1?'triangle':'sine'))},
+// 마림바: 나무 건반의 짧고 둥근 소리
+marimba(e,t,d){this.pluck(d,t,e.f,.55,e.v);this.pluck(d,t,e.f*3.93,.12,e.v*.3);this.pluck(d,t,e.f*2,.2,e.v*.12)},
+// 피치카토: 현을 손가락으로 튕기는 소리
+pizz(e,t,d){this.pluck(d,t,e.f,.32,e.v,'triangle');this.pluck(d,t,e.f*2,.12,e.v*.3)},
+// 깊게 깔리는 드론
+drone(e,t,d,lo){const c=this.ctx;const g=c.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(e.v,t+e.d*.4);g.gain.linearRampToValueAtTime(0,t+e.d+1);
+[[1,0],[1,6],[2,-5]].forEach(([m,ct])=>{const o=c.createOscillator();o.type='sine';o.frequency.value=e.f*m;o.detune.value=ct;o.connect(g);o.start(t);o.stop(t+e.d+1.1)});g.connect(lo)}
+},
+mf(m){return 440*Math.pow(2,(m-69)/12)},
+_rng(){let s=(Math.random()*2147483647)|0;return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}},
+/* --- 단계별 BGM 작곡기 (매번 다른 변주) --- */
+GEN:{
+// 대기실: 어둡고 미스터리한 재즈 라운지 — 워킹 베이스 + 브러시 드럼 + 피아노 컴핑, 느와르 탐정 분위기
+lobby(avoid,looped){const R=this._rng(),mf=this.mf,ev=[],pk=a=>a[Math.floor(R()*a.length)];
+const forms=[[[38,'m7'],[38,'m7'],[43,'m7'],[43,'m7'],[40,'hd'],[45,'7b9'],[38,'m7'],[45,'7b9']],
+[[40,'m7'],[36,'maj7'],[45,'m7'],[47,'7b9'],[40,'m7'],[42,'hd'],[47,'7b9'],[40,'m7']],
+[[43,'m7'],[41,'7b9'],[39,'maj7'],[38,'7b9'],[43,'m7'],[45,'hd'],[38,'7b9'],[43,'m7']]];
+let vi=Math.floor(R()*forms.length);if(vi===avoid)vi=(vi+1)%forms.length;const F=forms[vi];
+const Q={m7:[0,3,7,10],maj7:[0,4,7,11],hd:[0,3,6,10],'7b9':[0,4,7,10,13]};
+const bpm=70+Math.floor(R()*8),beat=60/bpm,sw=beat*0.64,bar=beat*4,bars=16,L=bars*bar;
+for(let b=0;b<bars;b++){const t0=b*bar;const [r,q]=F[b%F.length];const iv=Q[q];const nx=F[(b+1)%F.length][0];const sec=Math.floor(b/4);
+[r,r+pk([iv[1],iv[2]]),r+pk([iv[2],iv[3],12]),nx+(R()<.5?-1:1)].forEach((n,i)=>ev.push({t:t0+i*beat,k:'bass',f:mf(n),d:beat*0.95,v:.17}));
+for(let i=0;i<4;i++){ev.push({t:t0+i*beat,k:'brush',v:.010,a:.07,d:beat*.85,f:2600});
+if(i%2)ev.push({t:t0+i*beat,k:'brush',v:.035,a:.004,d:.12,f:3000});
+if(R()<.55)ev.push({t:t0+i*beat+sw,k:'brush',v:.014,a:.003,d:.07,f:4200})}
+if(sec>0||looped){const vo=iv.slice(1).map(x=>r+24+x).filter(x=>x<=76);[[beat,.75],[beat*2+sw,.6]].forEach(([o,a])=>{if(R()<.8)vo.forEach(n=>ev.push({t:t0+o,k:'piano',f:mf(n),d:1.1,v:.014*a}))})}
+ev.push({t:t0,k:'pad',f:mf(r+24+iv[1]),d:bar,v:.018});
+if(sec%2===1){const sc=[0,3,5,6,7,10].map(x=>F[0][0]+24+x);let tt=0;while(tt<4){if(R()<.6)ev.push({t:t0+tt*beat+(tt%1?sw-beat/2:0),k:'str',f:mf(pk(sc)),d:beat*(R()<.4?1.4:.6),v:.028,lp:1800,vib:4.5,a:.05,r:.3,det:[0]});tt+=R()<.5?.5:1}}
+}
+ev.sort((a,b)=>a.t-b.t);return {ev,L,vi}},
+// 밤: 다크 앰비언트 호러 — 서브 베이스 심장박동 + 스산한 현악 + 낮은 드론
+night(avoid,looped){const R=this._rng(),mf=this.mf,ev=[],pk=a=>a[Math.floor(R()*a.length)];
+const keys=[40,41,38];let vi=Math.floor(R()*keys.length);if(vi===avoid)vi=(vi+1)%keys.length;const k=keys[vi];
+const bpm=56,beat=60/bpm,bar=beat*4,bars=14,L=bars*bar;
+for(let b=0;b<bars;b++){const t0=b*bar;
+if(b%2===0)ev.push({t:t0,k:'drone',f:mf(k),d:bar*2.2,v:.09});
+for(let i=0;i<4;i+=(b<2&&!looped?2:1)){ev.push({t:t0+i*beat,k:'thump',f:50,d:.3,v:.55});ev.push({t:t0+i*beat+.24,k:'thump',f:44,d:.28,v:.34})}
+if(b%2===0){const base=k+36+pk([0,1,5,6]);[0,1].forEach((x,j)=>ev.push({t:t0+j*beat*.5,k:'str',f:mf(base+x),d:bar*1.6,v:.011,a:2.5,r:2,vib:3.5,vd:mf(base)*.004,lp:2600}))}
+if(R()<.35){const n=k+48+pk([0,3,6,7]);ev.push({t:t0+beat*(1+Math.floor(R()*2)),k:'str',f:mf(n),slide:mf(n-1),d:bar*.9,v:.008,a:1.2,r:1.5,vib:6,lp:3200,det:[0]})}
+if(R()<.3)ev.push({t:t0+beat*(2+R()),k:'bell',f:mf(k+36+pk([1,6,11])),v:.02});
+}
+ev.sort((a,b)=>a.t-b.t);return {ev,L,vi}},
+// 낮: 수사 스릴러 — 피치카토 현 + 째깍이는 시계 + 마림바, 중간 템포
+day(avoid,looped){const R=this._rng(),mf=this.mf,ev=[],pk=a=>a[Math.floor(R()*a.length)];
+const forms=[[[57,[0,3,7]],[53,[0,4,7]],[50,[0,3,7]],[52,[0,4,7]]],[[50,[0,3,7]],[46,[0,4,7]],[55,[0,3,7]],[57,[0,4,7]]],[[52,[0,3,7]],[48,[0,4,7]],[57,[0,3,7]],[47,[0,4,7]]]];
+let vi=Math.floor(R()*forms.length);if(vi===avoid)vi=(vi+1)%forms.length;const F=forms[vi];
+const bpm=100+Math.floor(R()*10),beat=60/bpm,bar=beat*4,bars=24,L=bars*bar;
+const pat=pk([[0,2,1,2,0,2,1,2],[0,1,2,1,0,2,1,0],[0,2,0,1,0,2,0,1]]);
+for(let b=0;b<bars;b++){const t0=b*bar;const [r,iv]=F[Math.floor(b/2)%F.length];const sec=Math.floor(b/6);
+for(let i=0;i<4;i++)ev.push({t:t0+i*beat,k:'tick',f:i%2?1900:2600,v:.05});
+for(let i=0;i<8;i++){if(sec===0&&i%2&&R()<.5)continue;ev.push({t:t0+i*beat/2,k:'pizz',f:mf(r+12+iv[pat[i]]),v:i%2?.035:.05})}
+[0,2].forEach(i=>ev.push({t:t0+i*beat,k:'bass',f:mf(r>=48?r-12:r),d:beat*.7,v:.13}));
+if(sec>=1)for(let i=0;i<8;i++){if(R()<.55)continue;ev.push({t:t0+i*beat/2+(sec>=2&&R()<.25?beat/4:0),k:'marimba',f:mf(r+12+pk([iv[0],iv[1],iv[2],iv[0]+12,iv[1]+12])),v:.04})}
+if(sec>=2&&b%2===0)ev.push({t:t0,k:'str',f:mf(r+12+iv[1]),d:bar*1.8,v:.014,a:1.5,r:1,lp:1600});
+}
+ev.sort((a,b)=>a.t-b.t);return {ev,L,vi}},
+// 투표: 긴박한 카운트다운 — 강한 타악기 + 상승하는 현악 + 째깍 시계, 4마디마다 반음씩 올라감
+vote(avoid,looped){const R=this._rng(),mf=this.mf,ev=[],pk=a=>a[Math.floor(R()*a.length)];
+const keys=[50,52,48];let vi=Math.floor(R()*keys.length);if(vi===avoid)vi=(vi+1)%keys.length;const k=keys[vi];
+const bpm=132,beat=60/bpm,bar=beat*4,bars=16,L=bars*bar;
+const ost=pk([[0,0,3,0,2,0,-2,0],[0,3,0,5,0,3,2,0],[0,0,1,0,3,0,1,-1]]);
+for(let b=0;b<bars;b++){const t0=b*bar;const r=looped?1:b/(bars-1);const key=k+(looped?3:Math.floor(b/4));const vol=.5+.6*r;
+const tk=r>.55?16:8;for(let i=0;i<tk;i++)ev.push({t:t0+i*bar/tk,k:'tick',f:i%2?2000:2800,v:(i%(tk/4)===0?.06:.035)*vol});
+[0,2].forEach(i=>ev.push({t:t0+i*beat,k:'thump',f:52,d:.35,v:.6*vol}));
+if(r>.3&&R()<.6)ev.push({t:t0+beat*2.5,k:'thump',f:52,d:.3,v:.45*vol});
+[1,3].forEach(i=>ev.push({t:t0+i*beat,k:'brush',f:1800,a:.002,d:.14,v:.07*vol}));
+if(b%4===3&&r>.2)[140,120,100,85].forEach((f,j)=>ev.push({t:t0+beat*3+j*beat/4,k:'thump',f,d:.25,v:.35*vol}));
+if(r>.45)for(let i=1;i<16;i+=2)ev.push({t:t0+i*beat/4,k:'hat',v:.02*vol});
+for(let i=0;i<8;i++)ev.push({t:t0+i*beat/2,k:'str',f:mf(key+12+ost[i]),d:beat*.28,a:.015,r:.12,v:.03*vol,lp:2400,vib:.1,vd:0,det:[-5,5]});
+if(b%2===0)ev.push({t:t0,k:'str',f:mf(key+24+Math.floor(b/2)%5),d:bar*2,v:.018*vol,a:bar*1.2,cres:1.6,r:.4,lp:3000});
+for(let i=0;i<8;i++)ev.push({t:t0+i*beat/2,k:'bass',f:mf(key-12),d:beat*.4,v:.11*vol});
+}
+ev.sort((a,b)=>a.t-b.t);return {ev,L,vi}},
+// 최후의 변론: 첼로 독주 + 피아노, 법정의 비장하고 절박한 분위기 — 짧은 변론 시간에 맞춰 빠르게 고조
+defense(avoid,looped){const R=this._rng(),mf=this.mf,ev=[],pk=a=>a[Math.floor(R()*a.length)];
+const forms=[[[57,[0,3,7]],[53,[0,4,7]],[48,[0,4,7]],[52,[0,4,7]]],[[50,[0,3,7]],[46,[0,4,7]],[53,[0,4,7]],[45,[0,4,7]]],[[55,[0,3,7]],[51,[0,4,7]],[46,[0,4,7]],[50,[0,4,7]]]];
+let vi=Math.floor(R()*forms.length);if(vi===avoid)vi=(vi+1)%forms.length;const F=forms[vi];
+const sc=[0,2,3,5,7,8,10].map(x=>F[0][0]+x).filter(x=>x>=55&&x<=72);
+const bpm=62,beat=60/bpm,bar=beat*4,bars=12,L=bars*bar;let prev=null;
+for(let b=0;b<bars;b++){const t0=b*bar;const [r,iv]=F[b%F.length];const g=looped?1:Math.min(1,b/5);
+ev.push({t:t0,k:'piano',f:mf(r-12<45?r:r-12),d:3,v:.05});
+[0,1,2,3,2,1,2,1].forEach((j,i)=>ev.push({t:t0+i*beat/2,k:'piano',f:mf(r+(j===3?12:iv[j])),d:1.6,v:.022*(i%2?.8:1)}));
+const tones=iv.map(x=>r+x).map(n=>n<55?n+12:n);
+(R()<.5?[[0,2],[2,2]]:[[0,3],[3,1]]).forEach(([o,l],j)=>{let n=j===0?pk(tones):pk([...tones,...sc]);if(prev!==null&&Math.abs(n-prev)>7)n=pk(tones);prev=n;
+ev.push({t:t0+o*beat,k:'str',f:mf(n),d:l*beat*.95,v:.05*(.7+.3*g),a:.25,r:.7,vib:5.5,vd:mf(n)*.009,lp:1500,det:[-3,3]})});
+if(g>.5)ev.push({t:t0,k:'str',f:mf(r+24+iv[1]),d:bar,v:.014*g,a:1.5,r:1,lp:2800});
+if(g>=1&&b%2===1)ev.push({t:t0+beat*3,k:'thump',f:55,d:.8,v:.3});
+}
+ev.sort((a,b)=>a.t-b.t);return {ev,L,vi}}
+},
+/* --- 음악 파일: 설정에서 올린 파일 → 없으면 저장소 bgm/이름.mp3 → 없으면 위의 합성음 --- */
+async loadFiles(){for(const [k] of this.BGM_SLOTS)await this.loadFile(k)},
+async loadFile(k){
+if(!this.ctx)return;
+let buf=null,src=null;
+try{const u=await BGMDB.get(k);if(u&&u.blob){buf=await u.blob.arrayBuffer();src='upload:'+u.name}}catch{}
+if(!buf){try{const r=await fetch('bgm/'+k+'.mp3',{cache:'no-cache'});if(r.ok){buf=await r.arrayBuffer();src='repo'}}catch{}}
+let ab=null;if(buf){try{ab=await this.ctx.decodeAudioData(buf)}catch{ab=null}}
+const had=!!this.files[k];this.files[k]=ab;this.fileSrc[k]=ab?src:null;
+if(this.cur&&this.cur.name===k&&(had||ab)){this.playBgm(null);this.playBgm(k)}
+if(H.showSettings)renderHost();
+},
+noise(sec){const c=this.ctx;if(!this._nb||this._nb.duration<sec){const b=c.createBuffer(1,c.sampleRate*sec,c.sampleRate);const x=b.getChannelData(0);for(let i=0;i<x.length;i++)x[i]=Math.random()*2-1;this._nb=b}return this._nb},
   sfx(type){
     if(type==='tick'){if(!this.ctx)return;const c=this.ctx,t=c.currentTime+0.01,fast=arguments[1];
       this.pluck(this.sfxBus,t,fast?2100:1600,0.05,fast?0.12:0.08,'triangle');this.pluck(this.sfxBus,t,fast?1050:800,0.04,0.05);return}
@@ -312,6 +453,32 @@ const Audio={
   }
 };
 
+/* ================= BGM 파일 저장 (이 브라우저의 IndexedDB) ================= */
+const BGMDB={db:null,
+open(){return this.db||(this.db=new Promise((res,rej)=>{const r=indexedDB.open('mafiaBgm',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))},
+async get(k){const d=await this.open();return new Promise(res=>{const q=d.transaction('f').objectStore('f').get(k);q.onsuccess=()=>res(q.result||null);q.onerror=()=>res(null)})},
+async set(k,v){const d=await this.open();return new Promise(res=>{const t=d.transaction('f','readwrite');if(v==null)t.objectStore('f').delete(k);else t.objectStore('f').put(v,k);t.oncomplete=()=>res(true);t.onerror=()=>res(false)})}};
+const BGM_PROMPTS={
+lobby:'Dark mysterious jazz lounge, upright bass, subtle brushed drums, noir detective vibe, suspenseful yet chill, seamless loop, instrumental',
+night:'Dark ambient horror tension, deep sub bass pulse, eerie strings, slow heartbeat rhythm, quiet suspenseful drone, stealthy atmosphere, instrumental',
+day:'Investigative thriller soundtrack, pizzicato strings, ticking clock rhythm, subtle marimba, detective deduction mood, medium tempo, instrumental',
+vote:'Urgent dramatic countdown music, intense percussion, rising orchestral strings, ticking clock tension, high stakes decision, cinematic thriller, instrumental',
+defense:'Emotional dramatic solo cello and piano, melancholic courtroom tension, slow build up, desperate plea atmosphere, cinematic score, instrumental'};
+async function bgmUpload(k,inp){const f=inp.files&&inp.files[0];if(!f)return;
+if(!(await BGMDB.set(k,{name:f.name,blob:f})))return alert('파일을 저장하지 못했습니다.');
+if(Audio.ctx)await Audio.loadFile(k);else alert('저장했습니다. 사운드 켜기를 누르면 재생됩니다.');renderHost()}
+async function bgmClear(k){await BGMDB.set(k,null);if(Audio.ctx)await Audio.loadFile(k);renderHost()}
+function bgmPanelHTML(){
+const st=k=>{const s=Audio.fileSrc[k];return s?(s.startsWith('upload:')?'내 파일 · '+esc(s.slice(7)):'저장소 bgm/'+k+'.mp3'):'기본 합성음'};
+return `<div class="panel p-6 mb-6"><div class="eyebrow mb-1">BGM</div>
+<div class="text-sm mute mb-4">단계마다 자동으로 바뀝니다. 음악 파일을 올리면 이 브라우저에 저장되어 합성음 대신 반복 재생됩니다. ‘프롬프트’를 눌러 AI 작곡(Suno 등)에 붙여넣으세요.${H.audioOn?'':' <b class="gold">사운드 켜기를 눌러야 들립니다.</b>'}</div>
+<div class="space-y-2">${Audio.BGM_SLOTS.map(([k,n])=>`<div class="flex flex-wrap items-center gap-2 p-3 rounded-2xl" style="border:1px solid var(--line)">
+<b class="w-28">${n}</b><span class="text-xs mute flex-1 min-w-[140px] truncate">${st(k)}</span>
+<button class="btn" onclick="Audio.preview('${k}')">[[i:play]] 듣기</button>
+<label class="btn cursor-pointer">[[i:music]] 파일<input type="file" accept="audio/*" class="hidden" onchange="bgmUpload('${k}',this)"></label>
+${(Audio.fileSrc[k]||'').startsWith('upload:')?`<button class="btn" onclick="bgmClear('${k}')">삭제</button>`:''}
+<button class="btn" title="AI 작곡용 프롬프트 복사" onclick="navigator.clipboard.writeText(BGM_PROMPTS['${k}']);this.textContent='복사됨'">프롬프트</button>
+</div>`).join('')}</div></div>`}
 /* ================= TTS (호스트 전용) ================= */
 const TTS={
   q:[],busy:false,rate:LS.get('ttsRate2',0.9),pitch:LS.get('ttsPitch2',0.55),voiceName:LS.get('ttsVoice',''),
@@ -475,11 +642,11 @@ function tallyVotes(){
 }
 function startDefense(){
   clearLater();G.phase='defense';G.timerEnd=Date.now()+DEFENSE_SEC*1000;
-  TTS.say(LINES.defense(P(G.accused).name));commit();
+  Audio.playBgm('defense');TTS.say(LINES.defense(P(G.accused).name));commit();
 }
 function startConfirm(){
   if(G.phase!=='defense')return;clearLater();
-  Object.assign(G,{phase:'confirm',cv:{},timerEnd:Date.now()+CONFIRM_SEC*1000});Audio.sfx('vote');
+  Object.assign(G,{phase:'confirm',cv:{},timerEnd:Date.now()+CONFIRM_SEC*1000});Audio.playBgm('vote');Audio.sfx('vote');
   TTS.say(LINES.confirm(P(G.accused).name));commit();scheduleBots();
 }
 function resolveConfirm(){
@@ -653,7 +820,7 @@ function renderHost(){
         <button class="btn ibtn" title="새 방" onclick="if(confirm('새 방을 만들까요?')){clearLater();G=newGame();H.conns={};renderHost();commit();if(H.mode!=='firebase')goP2P()}">[[i:refresh]]</button>
       </div>
     </header>
-    ${H.showSettings?settingsHTML():''}
+    ${H.showSettings?settingsHTML()+bgmPanelHTML():''}
     <div class="grid ${H.showTest?'xl:grid-cols-[1fr_352px]':''} gap-6">
       <main class="space-y-6">
         <section class="grid md:grid-cols-[minmax(240px,auto)_1fr] gap-6">
