@@ -7,6 +7,6 @@
 - Firebase 모드: 설정에 Firebase Config 저장 → PIN 클릭으로 초대 링크 복사 → 폰으로 접속
 
 ## 주소
-- 진행자(노트북): https://bu-room.github.io/mafia/
-- 플레이어(폰) 입장: https://bu-room.github.io/mafia/join/
+- 진행자(노트북): https://gozyeon.github.io/mafia/
+- 플레이어(폰) 입장: https://gozyeon.github.io/mafia/join/
 - 별도 설정 없이 P2P(PeerJS 공용 서버)로 연결됩니다. Firebase를 쓰려면 `config.js`에 웹 설정을 넣으세요.

@@ -545,8 +545,7 @@ const LINES={
   quiet:()=>pick(['간밤에는 아무 일도 일어나지 않았습니다.','조용한 밤이었습니다. 아무도 죽지 않았습니다.']),
   discuss:()=>'지금부터 3분간 토론을 시작합니다.',
   vote:()=>pick(['투표를 시작합니다. 처형할 사람을 선택하세요.','투표 시간입니다. 가장 의심되는 사람을 고르세요.']),
-  accused:(nm,n)=>pick([`${nm}님이 ${n}표로 최다 득표했습니다.`,`최다 득표, ${n}표. ${nm}님입니다.`]),
-  defense:nm=>pick([`${nm}님, 20초 동안 최후의 변론을 하세요.`,`${nm}님에게 20초의 변론 시간을 드립니다.`]),
+  defense:nm=>`${nm}님, 최후의 변론을 시작하세요.`,
   confirm:nm=>`${nm}님을 처형하시겠습니까?`,
   executed:nm=>`${nm}님이 처형되었습니다.`,
   spared:nm=>`${nm}님은 처형되지 않았습니다.`,
@@ -562,7 +561,7 @@ function handleMsg(m){
     const name=String(m.name||'').trim().slice(0,10);if(!name)return;
     if(p){p.name=name;p.online=true}
     else if(G.phase!=='lobby'){G.errors[m.pid]='이미 게임이 진행 중입니다.'}
-    else if(G.players.length>=8){G.errors[m.pid]='방이 가득 찼습니다 (최대 8명).'}
+    else if(G.players.length>=8){G.errors[m.pid]='방이 가득 찼습니다(최대 8명).'}
     else if(G.players.some(x=>x.name===name)){G.errors[m.pid]='이미 사용 중인 닉네임입니다.'}
     else{delete G.errors[m.pid];G.players.push({id:m.pid,name,alive:true,role:null,bot:!!m.bot})}
     commit();return;
@@ -653,8 +652,8 @@ function tallyVotes(){
   }
   if(P(top[0]).role==='politician'){G.revealed[top[0]]='politician';TTS.say(LINES.politician());commit();later(startNight,7000);return}
   G.accused=top[0];G.accusedVotes=max;
-  TTS.say(LINES.accused(P(top[0]).name,max));commit();
-  later(startDefense,4500);
+  commit();
+  later(startDefense,1500);   // 득표수는 말하지 않고 바로 최후의 변론 안내
 }
 function startDefense(){
   clearLater();G.phase='defense';G.timerEnd=0;
@@ -810,7 +809,7 @@ async function goP2P(retry=0){
   });
 }
 async function goFirebase(){
-  const cfg=getCfg();if(!cfg)return alert('설정에서 Firebase Config를 먼저 저장해주세요.');
+  const cfg=getCfg();if(!cfg)return alert('설정에서 Firebase Config를 먼저 저장해 주세요.');
   try{await initFirebase(cfg)}catch(e){return alert('Firebase 로드 실패: '+e.message)}
   H.mode='firebase';
   const ref=fb.ref('rooms/'+G.pin+'/inbox');
@@ -963,7 +962,7 @@ function renderController(el,pid,pub,me,send){
     if(hunt)h+=`<div class="mb-4 p-3 rounded-2xl text-center text-sm" style="border:1px solid var(--line)">한 명을 지목해 <b class="red">마피아</b>를 찾으세요.<br><span class="mute">찾으면 마피아 팀에 합류합니다</span></div>`;
     const label=hunt?'마피아라고 생각되는 사람':({mafia:'제거할 대상',police:'조사할 대상',doctor:'보호할 대상'}[me.role]||'의심되는 사람');
     const list=pub.players.filter(p=>p.alive&&(p.id!==pid||me.role==='doctor'));
-    if(me.done){h+=`<div class="text-center mt-6"><div class="big-ic em">[[i:check]]</div><div class="font-bold mt-2">완료</div><div class="mute text-sm mt-1">${pub.doneCount} / ${pub.aliveCount}</div><div class="text-sm mt-4">폰을 내려놓고 눈을 감아주세요</div></div>`;
+    if(me.done){h+=`<div class="text-center mt-6"><div class="big-ic em">[[i:check]]</div><div class="font-bold mt-2">완료</div><div class="mute text-sm mt-1">${pub.doneCount} / ${pub.aliveCount}</div><div class="text-sm mt-4">폰을 내려놓고 눈을 감아 주세요</div></div>`;
       const last=me.police?.[me.police.length-1];
       const ts=me.tsearch?.[me.tsearch.length-1];
       if(me.role==='traitor'&&ts&&ts.round===pub.round)h+=`<div class="mt-6 p-5 rounded-2xl text-center" style="background:${ts.hit?'#3a0f12':'#16161b'}"><div class="text-sm opacity-80">${esc(ts.name)}</div><div class="text-2xl font-black mt-1 ${ts.hit?'red':'mute'}">${ts.hit?'접선 성공':'마피아 아님'}</div>${ts.hit?'<div class="text-sm opacity-80 mt-1">이제 마피아 팀입니다</div>':''}</div>`;
