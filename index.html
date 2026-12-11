@@ -133,7 +133,7 @@ function cfgToHash(cfg){return btoa(unescape(encodeURIComponent(JSON.stringify(c
 
 /* ================= 오디오 (호스트 전용) ================= */
 const Audio={
-  ctx:null,bgmBus:null,sfxBus:null,cur:null,timer:null,duck:1,bgmVol:LS.get('bgmVol',0.55),bgmOn:LS.get('bgmOn',true),
+  ctx:null,bgmBus:null,sfxBus:null,cur:null,timer:null,duck:1,bgmVol:LS.get('bgmVol',0.55),sfxVol:LS.get('sfxVol',0.45),bgmOn:LS.get('bgmOn',true),
   bgmLevel(){return this.bgmOn?this.bgmVol*this.duck:0},
 files:{},fileSrc:{},fileMeta:{},pos:{},
 BGM_SLOTS:[['lobby','대기실'],['night','밤'],['day','낮'],['vote','투표'],['defense','최후의 변론']],
@@ -153,12 +153,12 @@ _lv(tc){if(!this.ctx)return;const v=this.bgmLevel(),now=this.ctx.currentTime;if(
     rev.buffer=ir;const wet=c.createGain();wet.gain.value=0.28;rev.connect(wet);wet.connect(hp);
     this.bgmBus=c.createGain();this.bgmBus.gain.value=this.bgmLevel();this.bgmBus.connect(hp);this.bgmBus.connect(rev);
     const sh=c.createBiquadFilter();sh.type='highpass';sh.frequency.value=90;sh.connect(comp);
-    this.sfxBus=c.createGain();this.sfxBus.gain.value=0.8;this.sfxBus.connect(sh);this.sfxBus.connect(rev);
+    this.sfxBus=c.createGain();this.sfxBus.gain.value=this.sfxVol;this.sfxBus.connect(sh);this.sfxBus.connect(rev);
     // 총성 전용 경로: 하드 컴프레서 → 출력 (저음 펀치 유지) + 넓은 실외 잔향
     const gc=c.createDynamicsCompressor();gc.threshold.value=-8;gc.knee.value=2;gc.ratio.value=12;gc.attack.value=0.001;gc.release.value=0.15;gc.connect(c.destination);
     const glen=c.sampleRate*1.8,gir=c.createBuffer(2,glen,c.sampleRate);for(let ch=0;ch<2;ch++){const x=gir.getChannelData(ch);for(let i=0;i<glen;i++)x[i]=(Math.random()*2-1)*Math.pow(1-i/glen,4)*(i<c.sampleRate*0.02?0.3:1)}
     const grev=c.createConvolver();grev.buffer=gir;const gwet=c.createGain();gwet.gain.value=0.45;grev.connect(gwet);gwet.connect(gc);
-    this.gunBus=c.createGain();this.gunBus.gain.value=0.9;this.gunBus.connect(gc);this.gunBus.connect(grev);
+    this.gunBus=c.createGain();this.gunBus.gain.value=this.sfxVol*1.1;this.gunBus.connect(gc);this.gunBus.connect(grev);
     const ws=c.createWaveShaper();const cv=new Float32Array(1024);for(let i=0;i<1024;i++){const x=i/511.5-1;cv[i]=Math.tanh(x*4)}ws.curve=cv;this.gunCurve=cv;
 // 저음 악기(베이스·심장박동·드론)는 하이패스를 거치지 않게 / 음악 파일은 필터 없이 그대로
 const llp=c.createBiquadFilter();llp.type='lowpass';llp.frequency.value=2500;llp.connect(comp);
@@ -167,6 +167,8 @@ this.rawBus=c.createGain();this.rawBus.gain.value=this.bgmLevel()*.75;this.rawBu
 this.loadFiles();
   },
   setVol(v){this.bgmVol=v;LS.set('bgmVol',v);this._lv(0.1)},
+  // 효과음(총성·치료·종소리 등) 볼륨 — BGM과 따로
+  setSfx(v){this.sfxVol=v;LS.set('sfxVol',v);if(!this.ctx)return;const now=this.ctx.currentTime;this.sfxBus&&this.sfxBus.gain.setTargetAtTime(v,now,0.05);this.gunBus&&this.gunBus.gain.setTargetAtTime(v*1.1,now,0.05)},
   setDuck(on){this.duck=on?0.35:1;this._lv(on?0.15:0.6)},
   /* --- 음색: 사인/삼각파만 사용 (톱니/사각파 없음 → 지지직거림 없음) --- */
   pad(dest,t,f,d,v){const c=this.ctx;const g=c.createGain();const lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1600;
@@ -924,6 +926,7 @@ function settingsHTML(){
     </div>
     <div class="space-y-4"><div class="eyebrow">SOUND</div>
       <label class="block text-sm">BGM 볼륨<input type="range" min="0" max="1" step="0.05" value="${Audio.bgmVol}" class="w-full" oninput="Audio.setVol(+this.value)"></label>
+      <label class="block text-sm">효과음 볼륨 <span class="mute">(총성·치료 등)</span><input type="range" min="0" max="1" step="0.05" value="${Audio.sfxVol}" class="w-full" oninput="Audio.setSfx(+this.value)" onchange="enableAudio();Audio.sfx('save')"></label>
       <div class="flex flex-wrap gap-2 items-center"><span class="text-sm mute">BGM 미리듣기</span>${[['lobby','대기실'],['night','밤'],['day','낮'],['vote','투표']].map(([k,n])=>`<button class="btn text-sm" onclick="enableAudio();Audio.preview('${k}')">${n}</button>`).join('')}</div>
       <div class="flex gap-2"><button class="btn text-sm" onclick="enableAudio();Audio.sfx('gun')">총성</button><button class="btn text-sm" onclick="enableAudio();Audio.sfx('save')">치료</button></div>
       <details class="text-sm"><summary class="mute cursor-pointer">Firebase</summary>
