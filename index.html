@@ -176,51 +176,55 @@ const Audio={
       {bpm:92,prog:[[62,65,69,72],[55,59,62,65],[60,64,67,71],[57,60,64,67]],scale:[74,76,77,79,81,84],arp:'triangle',arpV:.04,padV:.035,dens:.6,pat:'broken',hat:.018},
       // 미스터리 왈츠 (3박)
       {bpm:78,meter:3,prog:[[57,60,64],[53,57,60],[60,64,67],[55,59,62]],scale:[69,72,74,76,79,81],arp:'sine',arpV:.05,padV:.04,dens:.7,pat:'updown'}],
+    // 밤: 긴장감 — 반음씩 내려가는 화음, 쉬지 않는 펄스, 불협 종소리
     night:[
-      {bpm:72,prog:[[57,60,64],[53,57,60],[48,52,55],[52,55,59],[50,53,57],[57,60,64],[52,56,59],[57,60,64],[53,57,60]],scale:[69,72,74,76,79,81,84],arp:'sine',arpV:.06,padV:.05,dens:.55,pat:'up'},
-      // 으스스: 느리고 비어 있는 E단조
-      {bpm:60,prog:[[64,67,71],[60,64,67],[57,60,64],[59,63,66]],scale:[76,79,81,83,84,88],arp:'sine',arpV:.05,padV:.055,dens:.35,pat:'broken',mel:.5},
-      // 긴장: 같은 음을 두드리는 펄스
-      {bpm:88,prog:[[62,65,69],[58,62,65],[60,63,67],[57,61,64]],scale:[74,77,79,81,82],arp:'triangle',arpV:.035,padV:.04,dens:.9,pat:'pulse'}],
+      {bpm:84,prog:[[62,65,69],[61,65,68],[60,63,67],[59,62,66]],scale:[74,75,80,81,86],arp:'triangle',arpV:.04,padV:.05,dens:.95,pat:'pulse',mel:.55},
+      {bpm:66,prog:[[64,67,71],[65,68,72],[64,67,71],[58,62,65]],scale:[76,77,82,83,88],arp:'sine',arpV:.05,padV:.06,dens:.5,pat:'broken',mel:.45},
+      {bpm:96,prog:[[60,63,67],[56,60,63],[55,59,62],[56,60,63]],scale:[72,75,78,79,84],arp:'triangle',arpV:.032,padV:.045,dens:.95,pat:'pulse16',mel:.6}],
+    // 낮: 평범하고 편안한 장조
     day:[
-      {bpm:96,prog:[[60,64,67],[55,59,62],[57,60,64],[53,57,60],[60,64,67],[53,57,60],[55,59,62],[60,64,67]],scale:[72,74,76,79,81,84,86],arp:'triangle',arpV:.05,padV:.04,dens:.7,pat:'up'},
-      // 활기찬 G장조 + 셰이커
-      {bpm:108,prog:[[67,71,74],[62,66,69],[64,67,71],[60,64,67]],scale:[79,81,83,86,88,91],arp:'triangle',arpV:.045,padV:.035,dens:.75,pat:'updown',hat:.022},
-      // 여유로운 3박 F장조
-      {bpm:90,meter:3,prog:[[65,69,72],[57,60,64],[58,62,65],[60,64,67]],scale:[77,79,81,84,86,89],arp:'sine',arpV:.05,padV:.04,dens:.65,pat:'broken'}],
+      {bpm:96,prog:[[60,64,67],[55,59,62],[57,60,64],[53,57,60]],scale:[72,74,76,79,81,84],arp:'sine',arpV:.04,padV:.035,dens:.55,pat:'up',mel:.5},
+      {bpm:100,prog:[[67,71,74],[64,67,71],[60,64,67],[62,66,69]],scale:[79,81,83,86,88],arp:'triangle',arpV:.035,padV:.035,dens:.55,pat:'updown',mel:.55},
+      {bpm:92,prog:[[65,69,72],[60,64,67],[62,65,69],[58,62,65]],scale:[77,79,81,84,86],arp:'sine',arpV:.04,padV:.035,dens:.5,pat:'broken',mel:.55}],
+    // 투표: 시작은 조용하게 → 점점 빽빽하고 크게, 후반엔 16분음표 + 반음 전조로 고조
     vote:[
-      {bpm:120,prog:[[62,65,69],[58,62,65],[60,64,67],[57,61,64],[62,65,69],[55,58,62],[57,61,64],[62,65,69]],scale:[74,77,79,81,84,86],arp:'triangle',arpV:.045,padV:.035,dens:.8,pat:'up'},
-      {bpm:126,prog:[[57,60,64],[53,57,60],[55,59,62],[52,56,59]],scale:[69,72,74,76,79],arp:'triangle',arpV:.04,padV:.03,dens:.85,pat:'pulse',hat:.018}],
+      {bpm:116,prog:[[62,65,69],[58,62,65],[60,64,67],[57,61,64]],scale:[74,77,79,81,84,86],arp:'triangle',arpV:.05,padV:.04,dens:.8,pat:'up',rise:1,hat:.025},
+      {bpm:124,prog:[[57,60,64],[53,57,60],[55,59,62],[52,56,59]],scale:[69,72,74,76,79],arp:'triangle',arpV:.045,padV:.035,dens:.85,pat:'pulse',rise:1,hat:.022}],
     // 시민 승리: 밝고 당당한 장조
     winCitizen:[{bpm:104,prog:[[60,64,67],[65,69,72],[67,71,74],[57,60,64],[65,69,72],[67,71,74],[60,64,67],[60,64,67]],scale:[72,76,79,84,88,91],arp:'triangle',arpV:.06,padV:.05,dens:.85,pat:'up'}],
     // 마피아 승리: 느리고 어두운 단조
     winMafia:[{bpm:62,prog:[[62,65,69],[58,62,65],[55,58,62],[57,61,64],[62,65,69],[58,62,65],[56,59,62],[57,61,64]],scale:[74,77,79,81,82,86],arp:'sine',arpV:.05,padV:.055,dens:.45,pat:'up'}]
   },
-  buildTrack(name,avoid){
+  buildTrack(name,avoid,looped){
     const mf=m=>440*Math.pow(2,(m-69)/12);
     let s=(Math.random()*2147483647)|0;const rnd=()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
     const list=this.BGM[name];let vi=Math.floor(Math.random()*list.length);if(list.length>1&&vi===avoid)vi=(vi+1)%list.length;
     const P=list[vi];const meter=P.meter||4;
     const ev=[];const L=60;
-    const beat=60/P.bpm,bar=beat*meter,bars=Math.round(L/bar),steps=meter*2;
+    const beat=60/P.bpm,bar=beat*meter,bars=Math.round(L/bar);
     const rot=Math.floor(rnd()*P.prog.length);   // 시작 화음도 매번 다르게
     for(let b=0;b<bars;b++){
-      const t0=b*bar;if(t0>=L)break;const ch=P.prog[(b+rot)%P.prog.length],k=ch.length;
-      ch.forEach(n=>ev.push({t:t0,k:'pad',f:mf(n<55?n+12:n),d:bar,v:P.padV}));   // 최저음 G3 이상
+      const t0=b*bar;if(t0>=L)break;
+      const r=P.rise?(looped?1:b/Math.max(1,bars-1)):.5;   // 고조 진행도 0→1
+      const up=P.rise&&r>.75?1:0;                           // 후반 반음 전조
+      const ch=P.prog[(b+rot)%P.prog.length].map(n=>n+up),k=ch.length;
+      const dens=P.rise?.3+.65*r:P.dens,vol=P.rise?.45+.75*r:1;
+      const sixteen=P.pat==='pulse16'||(P.rise&&r>.6);const stepLen=sixteen?beat/4:beat/2;const steps=meter*(sixteen?4:2);
+      ch.forEach(n=>ev.push({t:t0,k:'pad',f:mf(n<55?n+12:n),d:bar,v:P.padV*(P.rise?.6+.6*r:1)}));   // 최저음 G3 이상
       const section=Math.floor(b/(bars/4));const oct=section%2?24:12;
       for(let i=0;i<steps;i++){
-        if(P.hat&&i%2===1)ev.push({t:t0+i*beat/2,k:'hat',v:P.hat*(rnd()*.4+.8)});
-        if(rnd()>P.dens+(section===2?.15:0)-(section===0?.15:0))continue;
+        if(P.hat&&i%2===1&&(!P.rise||r>.35))ev.push({t:t0+i*stepLen,k:'hat',v:P.hat*(rnd()*.4+.8)*vol});
+        if(rnd()>dens+(P.rise?0:(section===2?.15:0)-(section===0?.15:0)))continue;
         let n;
-        if(P.pat==='pulse')n=ch[0]+12+(i%meter===0&&rnd()<.3?12:0);
+        if(P.pat==='pulse'||P.pat==='pulse16')n=ch[0]+12+(i%(sixteen?4:2)===0&&rnd()<.3?12:0);
         else if(P.pat==='updown')n=ch[[0,1,2,1][i%4]%k]+oct;
         else if(P.pat==='broken')n=ch[[0,2,1,2][i%4]%k]+oct;
         else n=ch[i%k]+oct+(i>=steps/2&&!(section%2)?12:0);
-        const acc=i%meter===0?1:i%2?.7:.85;
-        ev.push({t:t0+i*beat/2,k:'pluck',f:mf(n),d:beat*(P.pat==='pulse'?.8:1.6),v:P.arpV*acc,ty:P.arp});
+        const acc=i%(sixteen?4:2)===0?1:.7;
+        ev.push({t:t0+i*stepLen,k:'pluck',f:mf(n),d:beat*(P.pat.startsWith('pulse')||sixteen?.6:1.6),v:P.arpV*acc*vol,ty:P.arp});
       }
       // 멜로디 (짝수 마디마다 다른 프레이즈)
-      if(section>0&&b%2===0){for(let j=0;j<3;j++){if(rnd()<(P.mel??.35))continue;const n=P.scale[Math.floor(rnd()*P.scale.length)];ev.push({t:t0+j*beat*1.33,k:'bell',f:mf(n),v:.035})}}
+      if(section>0&&b%2===0&&(!P.rise||r>.4)){for(let j=0;j<3;j++){if(rnd()<(P.mel??.35))continue;const n=P.scale[Math.floor(rnd()*P.scale.length)]+up;ev.push({t:t0+j*beat*1.33,k:'bell',f:mf(n),v:.035*vol})}}
     }
     ev.sort((a,b)=>a.t-b.t);return {ev,L,vi};
   },
@@ -240,7 +244,7 @@ const Audio={
     this.timer=setInterval(()=>{
       const x=this.cur;if(!x||!x.alive)return;
       while(true){
-        if(x.i>=x.tr.ev.length){x.start+=x.tr.L;x.tr=this.buildTrack(x.name,x.tr.vi);x.i=0}   // 1분마다 새 변주
+        if(x.i>=x.tr.ev.length){x.start+=x.tr.L;x.tr=this.buildTrack(x.name,x.tr.vi,true);x.i=0}   // 1분마다 새 변주
         const e=x.tr.ev[x.i];const at=x.start+e.t;
         if(at>c.currentTime+0.5)break;
         if(at>=c.currentTime-0.05){
@@ -345,23 +349,23 @@ const pick=a=>a[Math.floor(Math.random()*a.length)];
 const ro=n=>[0,3,6].includes(n%10)?'으로':'로';
 const nth=n=>['첫','두','세','네','다섯','여섯','일곱','여덟','아홉','열'][n-1]||String(n);
 const LINES={
-  roles:()=>pick(['직업이 배정되었습니다. 각자 스마트폰을 터치해 자신의 직업을 확인해주세요.','운명의 카드가 나눠졌습니다. 옆 사람이 보지 않게 조심히 확인하세요.','모두에게 직업이 주어졌습니다. 화면을 가리고 확인해주세요.']),
-  night:k=>{const n=nth(k);return pick([`${n} 번째 밤이 되었습니다. 모두 고개를 숙이고 자신의 스마트폰을 확인해주세요.`,`${n} 번째 밤입니다. 도시가 잠들었습니다. 고개를 숙이고 화면을 확인하세요.`,`어둠이 내려앉았습니다. ${n} 번째 밤, 모두 고개를 숙여주세요.`,`${n} 번째 밤이 찾아왔습니다. 누군가는 오늘 밤 움직입니다. 고개를 숙이고 스마트폰을 보세요.`])},
-  morning:()=>pick(['아침이 밝았습니다. 모두 고개를 들어주세요.','해가 떴습니다. 모두 고개를 들어주세요.','긴 밤이 지나갔습니다. 모두 고개를 들어주세요.']),
-  killed:nm=>pick([`간밤에 ${nm}님이 마피아의 습격을 받아 사망했습니다.`,`안타깝게도 ${nm}님이 지난밤 마피아의 총에 쓰러졌습니다.`,`${nm}님이 차가운 시신으로 발견되었습니다. 마피아의 소행입니다.`]),
-  saved:nm=>pick([`간밤에 ${nm}님이 마피아의 습격을 받았지만, 의사의 치료를 받아 살아났습니다!`,`${nm}님이 총에 맞았지만, 의사의 손길로 기적처럼 살아났습니다!`,`마피아가 ${nm}님을 노렸지만, 의사가 한발 앞서 ${nm}님을 지켜냈습니다!`]),
-  quiet:()=>pick(['간밤에는 아무 일도 일어나지 않았습니다.','조용한 밤이었습니다. 아무도 다치지 않았습니다.','이상하리만큼 고요한 밤이었습니다. 모두 무사합니다.']),
-  discuss:()=>pick(['지금부터 3분간 토론을 시작합니다.','3분간 토론하겠습니다. 마피아를 찾아내세요.','토론 시간입니다. 3분 안에 의심되는 사람을 좁혀보세요.']),
-  vote:()=>pick(['투표를 시작합니다. 스마트폰에서 처형할 사람을 선택해주세요.','투표 시간입니다. 가장 의심되는 사람을 골라주세요.','이제 결정할 시간입니다. 스마트폰으로 투표해주세요.']),
-  accused:(nm,n)=>pick([`${nm}님이 ${n}표로 최다 득표했습니다.`,`가장 많은 표, ${n}표를 받은 사람은 ${nm}님입니다.`]),
-  defense:nm=>pick([`${nm}님, 30초 동안 최후의 변론을 해주세요.`,`${nm}님에게 30초의 변론 기회를 드립니다.`,`${nm}님, 살고 싶다면 30초 안에 설득하세요.`]),
-  confirm:nm=>pick([`${nm}님의 처형에 찬성하는지 반대하는지 투표해주세요.`,`이제 ${nm}님을 처형할지 결정합니다. 찬성 또는 반대를 눌러주세요.`]),
-  executed:(nm,n,y,no)=>pick([`${nm}님이 ${n}표를 받고, 찬성 ${y} 반대 ${no}${ro(no)} 처형되었습니다.`,`찬성 ${y}, 반대 ${no}. ${n}표를 받은 ${nm}님이 처형되었습니다.`]),
-  spared:(nm,y,no)=>pick([`찬성 ${y}, 반대 ${no}. ${nm}님은 처형을 면했습니다.`,`찬성 ${y} 반대 ${no}${ro(no)} ${nm}님은 살아남았습니다. 밤으로 넘어갑니다.`]),
-  soldier:()=>pick(['간밤에 마피아의 총성이 울렸지만, 누군가 그 공격을 버텨냈습니다!','마피아가 방아쇠를 당겼지만, 누군가 쓰러지지 않고 버텨냈습니다!']),
-  politician:nm=>pick([`${nm}님은 정치인입니다. 정치인은 투표로 처형되지 않습니다.`,`투표 결과가 뒤집힙니다. ${nm}님은 정치인이라 처형되지 않습니다.`]),
-  citizenWin:()=>pick(['모든 마피아가 제거되었습니다. 시민 팀의 승리입니다!','도시에 평화가 찾아왔습니다. 시민 팀의 승리입니다!']),
-  mafiaWin:()=>pick(['마피아가 도시를 장악했습니다. 마피아 팀의 승리입니다!','도시는 이제 마피아의 것입니다. 마피아 팀의 승리입니다!'])
+  roles:()=>pick(['카드가 돌려졌습니다. 이 도시 어딘가에 마피아가 숨어 있습니다. 옆 사람 눈치 보지 말고, 조용히 직업을 확인하세요.','직업이 배정되었습니다. 지금 웃고 있는 사람, 혹시 마피아 아닌가요? 화면을 가리고 확인하세요.','운명의 카드가 나눠졌습니다. 오늘 밤, 누군가는 거짓말을 시작합니다. 조용히 직업을 확인하세요.']),
+  night:k=>{const n=nth(k);return pick([`${n} 번째 밤이 찾아왔습니다. 도시의 불이 하나둘 꺼집니다. 모두 고개를 숙이고 스마트폰을 확인하세요.`,`${n} 번째 밤입니다. 골목 어딘가에서 발소리가 들립니다. 고개를 숙이세요. 절대 눈을 마주치지 마세요.`,`어둠이 내려앉았습니다. ${n} 번째 밤. 누군가는 오늘 밤 잠들지 못합니다. 모두 고개를 숙여주세요.`,`${n} 번째 밤. 숨소리도 조심하세요. 마피아가 움직이기 시작했습니다. 고개를 숙이고 화면을 보세요.`])},
+  morning:()=>pick(['아침이 밝았습니다. 모두 고개를 들어주세요. 과연, 모두 무사할까요?','해가 떴습니다. 고개를 들어주세요. 밤사이 도시에 무슨 일이 있었는지 확인하겠습니다.','긴 밤이 끝났습니다. 천천히 고개를 들어주세요. 옆자리, 아직 비어 있지 않죠?']),
+  killed:nm=>pick([`간밤에 ${nm}님이 마피아의 습격을 받아 사망했습니다. 마지막 말은, 남기지 못했습니다.`,`안타깝게도 ${nm}님이 차가운 골목에서 발견되었습니다. 범인은, 지금 이 자리에 있습니다.`,`${nm}님이 지난밤 마피아의 총에 쓰러졌습니다. ${nm}님, 그동안 수고 많으셨습니다.`,`${nm}님의 집 문이 열려 있었습니다. 그리고 ${nm}님은, 다시 일어나지 못했습니다.`]),
+  saved:nm=>pick([`간밤에 마피아가 ${nm}님을 노렸습니다. 하지만 의사가 한발 빨랐습니다! ${nm}님, 살아났습니다!`,`총성이 울렸지만, ${nm}님은 의사의 응급처치로 기적처럼 숨을 되찾았습니다!`,`마피아의 계획은 실패했습니다. 의사가 ${nm}님을 지켜냈습니다. 마피아, 지금 꽤 당황했겠네요.`]),
+  quiet:()=>pick(['간밤에는 아무 일도 일어나지 않았습니다. 너무 조용해서, 오히려 더 수상합니다.','조용한 밤이었습니다. 아무도 다치지 않았습니다. 마피아가 잠이라도 잔 걸까요?','이상하리만큼 고요한 밤이었습니다. 폭풍 전의 고요일지도 모릅니다.']),
+  discuss:()=>pick(['지금부터 3분간 토론을 시작합니다. 거짓말쟁이는 말이 많아집니다. 잘 들어보세요.','토론 시간 3분입니다. 마피아는 지금 이 순간에도 시민인 척하고 있습니다.','3분 드리겠습니다. 의심하고, 추궁하고, 변명하세요. 시간은 마피아 편입니다.']),
+  vote:()=>pick(['토론 끝! 투표를 시작합니다. 스마트폰에서 가장 수상한 사람을 고르세요.','이제 말은 필요 없습니다. 손가락으로 증명하세요. 투표를 시작합니다.','결정의 시간입니다. 당신의 한 표가 누군가의 운명을 바꿉니다. 투표해주세요.']),
+  accused:(nm,n)=>pick([`개표 결과, ${n}표로 ${nm}님이 최다 득표했습니다.`,`가장 많은 표, ${n}표. 그 주인공은, ${nm}님입니다.`,`도시의 의심이 한 사람에게 모였습니다. ${n}표, ${nm}님.`]),
+  defense:nm=>pick([`${nm}님, 30초 드리겠습니다. 살고 싶다면, 지금 설득하세요.`,`${nm}님에게 마지막 변론 기회를 드립니다. 30초, 시작합니다.`,`${nm}님, 억울하신가요? 30초 안에 모두를 납득시키세요.`]),
+  confirm:nm=>pick([`${nm}님을 처형할까요? 찬성 또는 반대를 눌러주세요. 신중하게.`,`이제 ${nm}님의 운명이 여러분 손에 달렸습니다. 찬성, 아니면 반대.`]),
+  executed:(nm,n,y,no)=>pick([`찬성 ${y}, 반대 ${no}. ${nm}님이 처형되었습니다. 과연 옳은 선택이었을까요?`,`찬성 ${y} 반대 ${no}${ro(no)}, ${nm}님이 처형대에 올랐습니다. 진실은, 게임이 끝나면 밝혀집니다.`]),
+  spared:(nm,y,no)=>pick([`찬성 ${y}, 반대 ${no}. ${nm}님은 간신히 살아남았습니다. 오늘 밤, 편히 잘 수 있을까요?`,`찬성 ${y} 반대 ${no}${ro(no)} ${nm}님은 처형을 면했습니다. 도시는 다시 밤을 맞이합니다.`]),
+  soldier:nm=>pick([`간밤에 총성이 울렸습니다. 그런데, ${nm}님이 쓰러지지 않았습니다! ${nm}님은 군인이었습니다. 방탄조끼가 총알을 막아냈습니다!`,`마피아가 ${nm}님을 쐈습니다. 그런데, ${nm}님이 다시 일어났습니다! 군인 ${nm}님, 공격을 버텨냈습니다!`]),
+  politician:nm=>pick([`잠깐! ${nm}님은 정치인입니다. 정치인은 투표로 처형되지 않습니다. 면책특권 발동!`,`투표 결과가 뒤집힙니다. ${nm}님은 정치인이었습니다. 역시 정치인은 쉽게 물러나지 않네요.`]),
+  citizenWin:()=>pick(['마지막 마피아가 쓰러졌습니다. 도시에 다시 아침이 찾아옵니다. 시민 팀의 승리입니다!','모든 마피아가 제거되었습니다. 정의는 승리합니다. 시민 팀의 승리입니다!']),
+  mafiaWin:()=>pick(['도시의 불이 모두 꺼졌습니다. 이제 이 도시는 마피아의 것입니다. 마피아 팀의 승리입니다!','시민들은 끝내 진실을 찾지 못했습니다. 마피아 팀의 승리입니다!'])
 };
 
 function handleMsg(m){
@@ -429,7 +433,7 @@ function resolveNight(){
   TTS.say(LINES.morning());
   if(target&&target===saved){const nm=P(target).name;later(()=>{Audio.sfx('save');setTimeout(()=>TTS.say(LINES.saved(nm)),900)},2600)}
   else if(target&&P(target).role==='soldier'&&!G.shield[target]){
-    G.shield[target]=true;later(()=>{Audio.sfx('gun');setTimeout(()=>TTS.say(LINES.soldier()),1500)},2600)}
+    G.shield[target]=true;const nm=P(target).name;later(()=>{Audio.sfx('gun');setTimeout(()=>{G.revealed[target]='soldier';TTS.say(LINES.soldier(nm))},1500)},2600)}
   else if(target){
     const v=P(target);v.alive=false;G.hideDead=v.id;   // 총성 전까지 사망 숨김
     later(()=>{Audio.sfx('gun');G.hideDead=null;commit();setTimeout(()=>TTS.say(LINES.killed(v.name)),1500)},2600)}
