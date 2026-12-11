@@ -681,7 +681,9 @@ function resolveConfirm(){
 function winnerNow(){
   const a=alive();const mafia=a.filter(p=>p.role==='mafia').length;
   const team=mafia+a.filter(linked).length;
-  if(mafia===0)return 'citizen';if(team>=a.length-team)return 'mafia';return null;
+  // 표 수로 비교: 정치인은 2표라서 시민 쪽 표에 2로 계산
+  const citizenVotes=a.filter(p=>p.role!=='mafia'&&!linked(p)).reduce((s,p)=>s+weight(p),0);
+  if(mafia===0)return 'citizen';if(team>=citizenVotes)return 'mafia';return null;
 }
 function checkWin(){
   const w=winnerNow();
