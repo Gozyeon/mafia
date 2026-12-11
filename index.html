@@ -354,21 +354,21 @@ const pick=a=>a[Math.floor(Math.random()*a.length)];
 const ro=n=>[0,3,6].includes(n%10)?'으로':'로';
 const nth=n=>['첫','두','세','네','다섯','여섯','일곱','여덟','아홉','열'][n-1]||String(n);
 const LINES={
-  roles:()=>pick(['직업이 배정되었습니다. 옆 사람이 보지 못하게 직업을 확인하세요.','카드가 나눠졌습니다. 이 중에 마피아가 있습니다. 조용히 직업을 확인하세요.']),
-  night:k=>{const n=nth(k);return pick([`${n} 번째 밤이 되었습니다. 화면을 가리고 행동을 선택하세요.`,`${n} 번째 밤입니다. 도시가 잠들었습니다. 각자 행동을 선택하세요.`,`어둠이 내려앉았습니다. ${n} 번째 밤. 행동을 선택하세요.`])+' 행동을 마친 사람은 폰을 내려놓고 눈을 감으세요.'},
-  morning:()=>pick(['아침이 밝았습니다. 모두 눈을 뜨세요.','해가 떴습니다. 모두 눈을 뜨세요.']),
+  roles:()=>'직업이 배정되었습니다.',
+  night:k=>`${nth(k)} 번째 밤이 되었습니다.`,
+  morning:()=>pick(['아침이 밝았습니다.','해가 떴습니다.']),
   killed:nm=>pick([`간밤에 ${nm}님이 마피아의 습격으로 사망했습니다.`,`${nm}님이 지난밤 마피아의 총에 쓰러졌습니다.`,`${nm}님이 차가운 시신으로 발견되었습니다.`]),
-  saved:nm=>pick([`마피아가 ${nm}님을 노렸지만, 의사가 살려냈습니다.`,`${nm}님이 총에 맞았지만, 의사의 치료로 살아났습니다.`]),
+  saved:nm=>`${nm}님이 의사의 치료를 받고 살아났습니다.`,
   quiet:()=>pick(['간밤에는 아무 일도 일어나지 않았습니다.','조용한 밤이었습니다. 아무도 죽지 않았습니다.']),
-  discuss:()=>pick(['지금부터 3분간 토론을 시작합니다.','토론 시간 3분. 마피아를 찾아내세요.']),
+  discuss:()=>'지금부터 3분간 토론을 시작합니다.',
   vote:()=>pick(['투표를 시작합니다. 처형할 사람을 선택하세요.','투표 시간입니다. 가장 의심되는 사람을 고르세요.']),
   accused:(nm,n)=>pick([`${nm}님이 ${n}표로 최다 득표했습니다.`,`최다 득표, ${n}표. ${nm}님입니다.`]),
   defense:nm=>pick([`${nm}님, 30초 동안 최후의 변론을 하세요.`,`${nm}님에게 30초의 변론 시간을 드립니다.`]),
-  confirm:nm=>pick([`${nm}님의 처형에 찬성 또는 반대를 선택하세요.`,`${nm}님을 처형할지 결정합니다. 찬성 또는 반대를 선택하세요.`]),
-  executed:(nm,n,y,no)=>`찬성 ${y}, 반대 ${no}. ${nm}님이 처형되었습니다.`,
-  spared:(nm,y,no)=>`찬성 ${y}, 반대 ${no}. ${nm}님은 처형을 면했습니다.`,
-  soldier:nm=>`총성이 울렸지만, ${nm}님은 쓰러지지 않았습니다. ${nm}님은 군인입니다. 공격을 버텨냈습니다.`,
-  politician:nm=>`${nm}님은 정치인입니다. 정치인은 투표로 처형되지 않습니다.`,
+  confirm:nm=>`${nm}님을 처형하시겠습니까?`,
+  executed:nm=>`${nm}님이 처형되었습니다.`,
+  spared:nm=>`${nm}님은 처형을 면했습니다.`,
+  soldier:nm=>`${nm}님은 마피아의 공격을 버텨냈습니다.`,
+  politician:()=>'정치인은 투표로 처형되지 않습니다.',
   citizenWin:()=>'모든 마피아가 제거되었습니다. 시민 팀의 승리입니다.',
   mafiaWin:()=>'도시는 마피아의 손에 넘어갔습니다. 마피아 팀의 승리입니다.'
 };
@@ -452,7 +452,7 @@ function startVote(revote){
   Object.assign(G,{phase:'vote',votes:{},timerEnd:Date.now()+VOTE_SEC*1000,revote:!!revote,accused:null,cv:{},cvResult:null});
   if(!revote)G.cands=alive().map(p=>p.id);
   Audio.playBgm('vote');Audio.sfx('vote');
-  TTS.say(revote?'동률이 나와 재투표를 진행합니다. 동률 후보 중에서 다시 선택해주세요.':LINES.vote());
+  if(!revote)TTS.say(LINES.vote());
   commit();scheduleBots();
 }
 function tallyVotes(){
@@ -464,11 +464,11 @@ function tallyVotes(){
   commit();
   if(max===0){TTS.say('모두 기권하여 아무도 처형되지 않았습니다.');later(startNight,6000);return}
   if(top.length>1){
-    if(!G.revote){TTS.say('최다 득표 동률이 발생했습니다.');G.cands=top;later(()=>startVote(true),4000)}
+    if(!G.revote){TTS.say('동률이 나와 재투표를 진행합니다.');G.cands=top;later(()=>startVote(true),4000)}
     else{TTS.say('재투표에서도 동률이 나와 처형 없이 밤으로 넘어갑니다.');later(startNight,6000)}
     return;
   }
-  if(P(top[0]).role==='politician'){G.revealed[top[0]]='politician';TTS.say(LINES.politician(P(top[0]).name));commit();later(startNight,7000);return}
+  if(P(top[0]).role==='politician'){G.revealed[top[0]]='politician';TTS.say(LINES.politician());commit();later(startNight,7000);return}
   G.accused=top[0];G.accusedVotes=max;
   TTS.say(LINES.accused(P(top[0]).name,max));commit();
   later(startDefense,4500);
@@ -488,9 +488,9 @@ function resolveConfirm(){
   G.cvResult={yes,no};G.phase='voteResult';G.timerEnd=0;const v=P(G.accused);
   if(yes>no){
     v.alive=false;Audio.sfx('gun');commit();
-    setTimeout(()=>TTS.say(LINES.executed(v.name,G.accusedVotes,yes,no)),1500);
+    setTimeout(()=>TTS.say(LINES.executed(v.name)),1500);
     if(checkWin())return;later(startNight,8000);
-  }else{TTS.say(LINES.spared(v.name,yes,no));commit();later(startNight,6000)}
+  }else{TTS.say(LINES.spared(v.name));commit();later(startNight,6000)}
 }
 // 배신자: 투표·경찰 조사에서는 시민. 밤에 마피아를 찾아 접선해야 마피아 팀에 합류. 진짜 마피아가 전멸하면 시민 승리(배신자도 패배)
 function winnerNow(){
@@ -570,7 +570,7 @@ function pubState(){
   const end=G.phase==='end';const shown=G.players.filter(shownAlive);
   const doneCount=G.phase==='night'?alive().filter(p=>G.done[p.id]).length:G.phase==='vote'?alive().filter(p=>p.id in G.votes).length:G.phase==='confirm'?cvVoters().filter(p=>p.id in G.cv).length:0;
   return {now:Date.now(),pin:G.pin,phase:G.phase,round:G.round,caption:G.caption,timerEnd:G.timerEnd,winner:G.winner,revote:G.revote,cands:G.cands,tally:G.tally,noDoubleSelf:G.noDoubleSelf,
-    accused:G.accused,cvResult:G.cvResult,
+    accused:G.accused,
     players:G.players.map(p=>({id:p.id,name:p.name,alive:shownAlive(p),role:end?p.role:(G.revealed||{})[p.id]||null})),
     doneCount,aliveCount:G.phase==='confirm'?cvVoters().length:shown.length};
 }
@@ -679,7 +679,7 @@ function renderHost(){
             const r=G.phase==='end'?ROLE[p.role]:(G.revealed||{})[p.id]?ROLE[G.revealed[p.id]]:null;const acc=G.accused===p.id&&['voteResult','defense','confirm'].includes(G.phase);
             return `<div class="text-center group relative"><button class="kick" title="내보내기" onclick="kickPlayer('${p.id}')">&times;</button><div class="av ${al?'':'dead'}" style="${r?`border-color:var(--${r.c})`:acc?'border-color:var(--red);box-shadow:0 0 0 4px rgba(229,56,59,.25)':''}">${esc([...p.name][0]||'?')}${al&&st!==null?`<span class="dot ${st?'ok':''}"></span>`:''}</div>
               <div class="mt-2 text-sm font-semibold truncate ${al?'':'mute'}">${esc(p.name)}</div>${r?`<div class="text-xs ${r.c} font-bold">${r.n}</div>`:''}</div>`}).join('')}</div>`:`<div class="mute">입장 대기 중</div>`}
-          ${G.phase==='voteResult'&&G.tally?`<div class="mt-8 space-y-3">${Object.entries(G.tally.t).sort((a,b)=>b[1]-a[1]).map(([id,n],_,arr)=>`<div class="flex items-center gap-4"><span class="w-20 font-bold truncate">${esc(P(id).name)}</span><div class="flex-1 bar" style="height:10px"><i style="width:${n/Math.max(1,arr.reduce((s,x)=>s+x[1],0)+G.tally.abst)*100}%;background:var(--red)"></i></div><b class="w-10 text-right">${n}</b></div>`).join('')}<div class="text-sm mute">기권 ${G.tally.abst}</div>${G.cvResult?`<div class="flex gap-8 pt-4 text-lg font-bold"><span>찬성 <span class="red">${G.cvResult.yes}</span></span><span>반대 <span class="blue">${G.cvResult.no}</span></span></div>`:''}</div>`:''}
+          ${G.phase==='voteResult'&&G.tally?`<div class="mt-8 space-y-3">${Object.entries(G.tally.t).sort((a,b)=>b[1]-a[1]).map(([id,n],_,arr)=>`<div class="flex items-center gap-4"><span class="w-20 font-bold truncate">${esc(P(id).name)}</span><div class="flex-1 bar" style="height:10px"><i style="width:${n/Math.max(1,arr.reduce((s,x)=>s+x[1],0)+G.tally.abst)*100}%;background:var(--red)"></i></div><b class="w-10 text-right">${n}</b></div>`).join('')}<div class="text-sm mute">기권 ${G.tally.abst}</div></div>`:''}
           ${['defense','confirm'].includes(G.phase)&&G.accused?`<div class="mt-8 text-center"><div class="eyebrow">ACCUSED</div><div class="phase-ko mt-2 red">${esc(P(G.accused).name)}</div><div class="mute mt-1">${G.accusedVotes}표</div></div>`:''}
           ${G.phase==='end'?`<div class="mt-8 text-center"><div class="eyebrow">WINNER</div><div class="phase-ko mt-2 ${G.winner==='citizen'?'gold':'red'}">${G.winner==='citizen'?'시민 팀':'마피아 팀'}</div></div>`:''}
         </section>
