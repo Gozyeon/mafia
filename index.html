@@ -510,7 +510,7 @@ if('speechSynthesis' in window)speechSynthesis.onvoiceschanged=()=>{if(!IS_PLAYE
 /* ================= 호스트 게임 엔진 ================= */
 let G=null;           // 게임 상태
 const H={mode:'local',showSettings:false,vtab:null,timers:[],tick:null,audioOn:false};
-const NIGHT_SEC=40,DISCUSS_SEC=180,DEFENSE_SEC=15,VOTE_SEC=30,CONFIRM_SEC=30;
+const NIGHT_SEC=40,DISCUSS_SEC=180,DEFENSE_SEC=20,VOTE_SEC=30,CONFIRM_SEC=10;
 function newGame(){
   return {pin:String(Math.floor(1000+Math.random()*9000)),phase:'lobby',round:0,players:[],target:8,roles:{...BAL[8]},
     noDoubleSelf:true,picks:{},done:{},police:{},votes:{},revote:false,cands:null,tally:null,lastSelf:{},timerEnd:0,caption:'PIN을 입력해 입장하세요.',winner:null,errors:{},
@@ -541,7 +541,7 @@ const LINES={
   discuss:()=>'지금부터 3분간 토론을 시작합니다.',
   vote:()=>pick(['투표를 시작합니다. 처형할 사람을 선택하세요.','투표 시간입니다. 가장 의심되는 사람을 고르세요.']),
   accused:(nm,n)=>pick([`${nm}님이 ${n}표로 최다 득표했습니다.`,`최다 득표, ${n}표. ${nm}님입니다.`]),
-  defense:nm=>pick([`${nm}님, 15초 동안 최후의 변론을 하세요.`,`${nm}님에게 15초의 변론 시간을 드립니다.`]),
+  defense:nm=>pick([`${nm}님, 20초 동안 최후의 변론을 하세요.`,`${nm}님에게 20초의 변론 시간을 드립니다.`]),
   confirm:nm=>`${nm}님을 처형하시겠습니까?`,
   executed:nm=>`${nm}님이 처형되었습니다.`,
   spared:nm=>`${nm}님은 처형되지 않았습니다.`,
@@ -593,7 +593,7 @@ function startGame(){
   const pool=shuffle(Object.entries(G.roles).flatMap(([r,n])=>Array(n).fill(r)).map(r=>r==='special'?pick(['soldier','politician']):r));
   G.players.forEach((p,i)=>{p.role=pool[i];p.alive=true});
   Object.assign(G,{phase:'roles',round:0,picks:{},done:{},police:{},votes:{},lastSelf:{},winner:null,tally:null,cands:null,revote:false,hideDead:null,accused:null,cv:{},cvResult:null,contact:{},tsearch:{},shield:{},revealed:{}});
-  Audio.playBgm('lobby');
+  Audio.playBgm(null);   // 직업 확인: BGM 없음
   TTS.say(LINES.roles());
   G.timerEnd=Date.now()+10000;commit();
   later(startNight,10000);
@@ -612,7 +612,7 @@ function resolveNight(){
   const saved=doc?G.picks[doc.id]:null;
   if(doc&&saved===doc.id)G.lastSelf[doc.id]=G.round;
   G.phase='day';G.timerEnd=0;
-  Audio.playBgm('day');Audio.sfx('morning');
+  Audio.playBgm(null);Audio.sfx('morning');   // 낮: BGM 없음 (대화해야 하니까)
   TTS.say(LINES.morning());
   if(target&&target===saved){const nm=P(target).name;later(()=>{Audio.sfx('save');setTimeout(()=>TTS.say(LINES.saved(nm)),900)},2600)}
   else if(target&&P(target).role==='soldier'&&!G.shield[target]){
@@ -653,7 +653,7 @@ function tallyVotes(){
 }
 function startDefense(){
   clearLater();G.phase='defense';G.timerEnd=Date.now()+DEFENSE_SEC*1000;
-  Audio.playBgm('defense');TTS.say(LINES.defense(P(G.accused).name));commit();
+  Audio.playBgm(null);TTS.say(LINES.defense(P(G.accused).name));commit();
 }
 function startConfirm(){
   if(G.phase!=='defense')return;clearLater();
@@ -919,7 +919,7 @@ function settingsHTML(){
         <button class="btn text-sm" onclick="localStorage.removeItem('fbConfig');renderHost()">삭제</button></div></details>
     </div></div>`;
 }
-function enableAudio(){Audio.init();H.audioOn=true;const map={lobby:'lobby',roles:'lobby',night:'night',day:'day',discuss:'day',vote:'vote',defense:'vote',confirm:'vote',voteResult:'vote',end:G.winner==='mafia'?'winMafia':'winCitizen'};Audio.playBgm(map[G.phase]);renderHost()}
+function enableAudio(){Audio.init();H.audioOn=true;const map={lobby:'lobby',roles:null,night:'night',day:null,discuss:null,vote:'vote',defense:null,confirm:'vote',voteResult:'vote',end:G.winner==='mafia'?'winMafia':'winCitizen'};Audio.playBgm(map[G.phase]);renderHost()}
 
 /* ================= 플레이어 컨트롤러 렌더 (폰/가상 공용) ================= */
 const revealed={};const pendingVote={};const pendingCv={};
