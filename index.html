@@ -42,7 +42,7 @@
   .rolecard{border-radius:22px;height:150px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;user-select:none;border:1px solid var(--line);transition:.25s}
   .rolecard.hide{background:repeating-linear-gradient(45deg,rgba(255,255,255,.035) 0 10px,transparent 10px 20px)}
   .rolecard.open{height:auto;padding:18px 14px 16px}
-  .rcimg{width:min(210px,62vw);aspect-ratio:187/260;object-fit:cover;border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.55);animation:flip .45s ease}
+  .rcimg{width:min(170px,46vw);aspect-ratio:187/260;object-fit:cover;border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.55)} .rcimg.flip{animation:flip .45s ease}
   @keyframes flip{from{transform:rotateY(90deg)}to{transform:none}}
   .av.img{background-size:165%;background-position:50% 40%;color:transparent}
   .thumb{width:24px;height:33px;border-radius:4px;object-fit:cover;display:inline-block;vertical-align:middle;flex:none}
@@ -526,7 +526,7 @@ if('speechSynthesis' in window)speechSynthesis.onvoiceschanged=()=>{if(!IS_PLAYE
 /* ================= 호스트 게임 엔진 ================= */
 let G=null;           // 게임 상태
 const H={mode:'local',showSettings:false,vtab:null,timers:[],tick:null,audioOn:false};
-const NIGHT_SEC=40,DISCUSS_SEC=180,DEFENSE_SEC=20,VOTE_SEC=30,CONFIRM_SEC=10;
+const NIGHT_SEC=20,DISCUSS_SEC=180,DEFENSE_SEC=20,VOTE_SEC=30,CONFIRM_SEC=10;
 function newGame(){
   return {pin:String(Math.floor(1000+Math.random()*9000)),phase:'lobby',round:0,players:[],target:8,roles:{...BAL[8]},
     noDoubleSelf:true,picks:{},done:{},police:{},votes:{},revote:false,cands:null,tally:null,lastSelf:{},timerEnd:0,caption:'PIN을 입력해 입장하세요.',winner:null,errors:{},
@@ -549,7 +549,7 @@ const ro=n=>[0,3,6].includes(n%10)?'으로':'로';
 const nth=n=>['첫','두','세','네','다섯','여섯','일곱','여덟','아홉','열'][n-1]||String(n);
 const LINES={
   roles:()=>'직업이 배정되었습니다.',
-  night:k=>`${nth(k)} 번째 밤이 되었습니다.`,
+  night:k=>k===1?'직업이 배정되었습니다. 첫 번째 밤이 되었습니다. 카드를 확인하세요.':`${nth(k)} 번째 밤이 되었습니다.`,
   morning:()=>pick(['아침이 밝았습니다.','해가 떴습니다.']),
   killed:nm=>pick([`간밤에 ${nm}님이 마피아의 습격으로 사망했습니다.`,`${nm}님이 지난밤 마피아의 총에 쓰러졌습니다.`,`${nm}님이 차가운 시신으로 발견되었습니다.`]),
   saved:nm=>`${nm}님이 의사의 치료를 받고 살아났습니다.`,
@@ -589,7 +589,7 @@ function handleMsg(m){
     G.done[p.id]=true;
     if(p.role==='police'){const t=P(G.picks[p.id]);G.police[p.id]=[...(G.police[p.id]||[]),{round:G.round,name:t.name,mafia:t.role==='mafia'}]}
     if(p.role==='traitor'&&!linked(p)&&G.round>=2){const t=P(G.picks[p.id]);const hit=t.role==='mafia';G.tsearch[p.id]=[...(G.tsearch[p.id]||[]),{round:G.round,name:t.name,hit}];if(hit)G.contact[p.id]=G.round}
-    commit();if(alive().every(x=>G.done[x.id]))later(resolveNight,2000);return;
+    commit();return;   // 밤은 누가 무엇을 하든 20초 뒤에 끝남
   }
   if(m.type==='vote'&&G.phase==='vote'&&!(p.id in G.votes)){
     if(m.target!=='abstain'&&(!(G.cands||[]).includes(m.target)||m.target===p.id))return;
@@ -607,11 +607,8 @@ function startGame(){
   if(G.roles.mafia<1)return alert('마피아는 최소 1명이어야 합니다.');
   const pool=shuffle(Object.entries(G.roles).flatMap(([r,n])=>Array(n).fill(r)).map(r=>r==='special'?pick(['soldier','politician']):r));
   G.players.forEach((p,i)=>{p.role=pool[i];p.alive=true});
-  Object.assign(G,{phase:'roles',round:0,picks:{},done:{},police:{},votes:{},lastSelf:{},winner:null,tally:null,cands:null,revote:false,hideDead:null,accused:null,cv:{},cvResult:null,contact:{},tsearch:{},shield:{},revealed:{}});
-  Audio.playBgm(null);   // 직업 확인: BGM 없음
-  TTS.say(LINES.roles());
-  G.timerEnd=Date.now()+10000;commit();
-  later(startNight,10000);
+  Object.assign(G,{phase:'night',round:0,picks:{},done:{},police:{},votes:{},lastSelf:{},winner:null,tally:null,cands:null,revote:false,hideDead:null,accused:null,cv:{},cvResult:null,contact:{},tsearch:{},shield:{},revealed:{}});
+  startNight();   // 직업 확인 단계 없이 바로 첫날 밤: 폰에 직업 카드가 바로 뜸
 }
 function startNight(){
   clearLater();G.round++;Object.assign(G,{phase:'night',picks:{},done:{},timerEnd:Date.now()+NIGHT_SEC*1000,tally:null,hideDead:null,accused:null,cv:{},cvResult:null});
@@ -725,8 +722,7 @@ function kickPlayer(id){
   delete G.errors[id];   // 게임 도중엔 관전자로 남김
   TTS.say(`${p.name}님이 게임에서 나갔습니다.`);commit();
   if(winnerNow()){clearLater();checkWin();return}
-  if(G.phase==='night'&&alive().every(x=>G.done[x.id]))later(resolveNight,2000);
-  else if(G.phase==='vote'&&alive().every(x=>x.id in G.votes))later(tallyVotes,2000);
+  if(G.phase==='vote'&&alive().every(x=>x.id in G.votes))later(tallyVotes,2000);
   else if((G.phase==='defense'||G.phase==='confirm')&&G.accused===id){clearLater();later(startNight,4000)}
   else if(G.phase==='confirm'&&cvVoters().every(x=>x.id in G.cv))later(resolveConfirm,2000);
 }
@@ -890,7 +886,7 @@ function renderHost(){
               <div class="mt-2 text-sm font-semibold truncate ${al?'':'mute'}">${esc(p.name)}</div>${r?`<div class="text-xs ${r.c} font-bold">${r.n}</div>`:''}</div>`}).join('')}</div>`:`<div class="mute">입장 대기 중</div>`}
           ${G.phase==='voteResult'&&G.tally&&!G.cvResult?`<div class="mt-8 space-y-3">${Object.entries(G.tally.t).sort((a,b)=>b[1]-a[1]).map(([id,n],_,arr)=>`<div class="flex items-center gap-4"><span class="w-20 font-bold truncate">${esc(P(id).name)}</span><div class="flex-1 bar" style="height:10px"><i style="width:${n/Math.max(1,arr.reduce((s,x)=>s+x[1],0)+G.tally.abst)*100}%;background:var(--red)"></i></div><b class="w-10 text-right">${n}</b></div>`).join('')}<div class="text-sm mute">기권 ${G.tally.abst}</div></div>`:''}
           ${['defense','confirm'].includes(G.phase)&&G.accused?`<div class="mt-8 text-center"><div class="eyebrow">ACCUSED</div><div class="phase-ko mt-2 red">${esc(P(G.accused).name)}</div><div class="mute mt-1">${G.accusedVotes}표</div></div>`:''}
-          ${G.phase==='roles'?`<div class="mt-8"><div class="eyebrow mb-4 text-center">이번 게임 직업</div><div class="deck">${ROLE_ORDER.filter(r=>G.roles[r]>0).flatMap(r=>r==='special'?['soldier','politician'].map(x=>`<figure><img src="${CARD(x)}" alt="${ROLE[x].n}" style="opacity:.85"><figcaption class="mute">${ROLE[x].n}?</figcaption></figure>`):[`<figure><img src="${CARD(r)}" alt="${ROLE[r].n}"><figcaption class="${ROLE[r].c}">${ROLE[r].n} ×${G.roles[r]}</figcaption></figure>`]).join('')}</div>${G.roles.special?`<div class="text-center text-sm mute mt-3">특수직 ${G.roles.special}명: 군인 또는 정치인 중 랜덤</div>`:''}</div>`:''}
+          ${G.phase==='night'&&G.round===1?`<div class="mt-8"><div class="eyebrow mb-4 text-center">이번 게임 직업</div><div class="deck">${ROLE_ORDER.filter(r=>G.roles[r]>0).flatMap(r=>r==='special'?['soldier','politician'].map(x=>`<figure><img src="${CARD(x)}" alt="${ROLE[x].n}" style="opacity:.85"><figcaption class="mute">${ROLE[x].n}?</figcaption></figure>`):[`<figure><img src="${CARD(r)}" alt="${ROLE[r].n}"><figcaption class="${ROLE[r].c}">${ROLE[r].n} ×${G.roles[r]}</figcaption></figure>`]).join('')}</div>${G.roles.special?`<div class="text-center text-sm mute mt-3">특수직 ${G.roles.special}명: 군인 또는 정치인 중 랜덤</div>`:''}</div>`:''}
           ${G.phase==='end'?`<div class="mt-8 text-center"><div class="eyebrow">WINNER</div><div class="phase-ko mt-2 ${G.winner==='citizen'?'gold':'red'}">${G.winner==='citizen'?'시민 팀':'마피아 팀'}</div></div>`:''}
         </section>
         <section class="flex flex-wrap gap-3 items-center">${controlsHTML()}</section>
@@ -953,16 +949,20 @@ function settingsHTML(){
 function enableAudio(){Audio.init();H.audioOn=true;const map={lobby:'lobby',roles:null,night:'night',day:null,discuss:null,vote:'vote',defense:null,confirm:'vote',voteResult:'vote',end:G.winner==='mafia'?'winMafia':'winCitizen'};Audio.playBgm(map[G.phase]);renderHost()}
 
 /* ================= 플레이어 컨트롤러 렌더 (폰/가상 공용) ================= */
-const revealed={};const pendingVote={};const pendingCv={};
+const revealed={};const flipNow={};const lastStage={};const pendingVote={};const pendingCv={};
 function renderController(el,pid,pub,me,send){
   const pl=pub.players.find(p=>p.id===pid);
   if(!pl){el.innerHTML=`<div class="text-center mt-24 mute">${me?.error?`<div class="red font-bold mb-3">${esc(me.error)}</div>`:'연결 중'}</div>`;return}
-  const role=me.role?ROLE[me.role]:null;const on=revealed[pid];
+  const stage=pub.phase+pub.round;   // 첫날 밤이 시작되면 직업 카드를 바로 보여줌
+  if(stage==='night1'&&lastStage[pid]!=='night1'&&me.role){revealed[pid]=true;flipNow[pid]=true}
+  if(pub.phase==='lobby')revealed[pid]=false;
+  lastStage[pid]=stage;
+  const role=me.role?ROLE[me.role]:null;const on=revealed[pid];const fl=flipNow[pid];flipNow[pid]=false;
   const t=pub.timerEnd?Math.max(0,Math.ceil((pub.timerEnd-(Date.now()+(pub._off||0)))/1000)):null;
   const [eb]=PHASE[pub.phase];
   let h=`<div class="flex items-center mb-5"><b class="text-lg">${esc(pl.name)}</b><span class="ml-auto eyebrow">${eb}${pub.round&&!['lobby','end'].includes(pub.phase)?' '+String(pub.round).padStart(2,'0'):''}</span></div>`;
   if(role)h+=`<div class="rolecard mb-6 ${on?'open':'hide'}" data-rc style="${on?`background:${role.bg};border-color:transparent`:''}">
-     ${on?`${CARD(me.role)?`<img class="rcimg" src="${CARD(me.role)}" alt="${role.n}">`:`<div class="big-ic ${role.c}">${role.e}</div>`}<div class="text-3xl font-black mt-3 ${role.c}">${role.n}</div>
+     ${on?`${CARD(me.role)?`<img class="rcimg ${fl?'flip':''}" src="${CARD(me.role)}" alt="${role.n}">`:`<div class="big-ic ${role.c}">${role.e}</div>`}<div class="text-3xl font-black mt-3 ${role.c}">${role.n}</div>
      ${me.team?.length?`<div class="text-sm mt-1 opacity-80">동료 ${me.team.map(x=>esc(x.name)).join(', ')}</div>`:me.role==='traitor'?'<div class="text-sm mt-1 opacity-80">둘째 밤부터 마피아를 찾아 접선하세요</div>':''}`
      :`<div class="eyebrow">TAP TO REVEAL</div>`}</div>`;
   const grid=items=>`<div class="grid grid-cols-2 gap-2">${items}</div>`;
@@ -1013,7 +1013,7 @@ function renderController(el,pid,pub,me,send){
      <div class="mt-5 space-y-2">${pub.players.map(p=>`<div class="flex justify-between text-sm"><span class="${p.alive?'':'mute'}">${esc(p.name)}</span><b class="${ROLE[p.role]?.c} flex items-center gap-2">${CARD(p.role)?`<img class="thumb" src="${CARD(p.role)}" alt="">`:''}${ROLE[p.role]?.n}</b></div>`).join('')}</div>`;
   if(IS_PLAYER)document.body.className='ph-'+pub.phase;
   el.innerHTML=h;
-  const rc=el.querySelector('[data-rc]');if(rc)rc.onclick=()=>{revealed[pid]=!revealed[pid];renderController(el,pid,pub,me,send)};
+  const rc=el.querySelector('[data-rc]');if(rc)rc.onclick=()=>{revealed[pid]=!revealed[pid];flipNow[pid]=revealed[pid];renderController(el,pid,pub,me,send)};
   // 고르는 즉시 확정 (확인 버튼 없음) — 응답 오기 전 중복 터치 방지
   const lock=()=>el.querySelectorAll('[data-pick],[data-vote],[data-cv]').forEach(x=>x.disabled=true);
   el.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{b.classList.add('sel');lock();send({type:'pick',target:b.dataset.pick})});
