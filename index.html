@@ -2,6 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>마피아 진행자</title>
 <script src="https://cdn.tailwindcss.com"></script>
@@ -528,21 +529,33 @@ ${(Audio.fileSrc[k]||'').startsWith('upload:')?`<button class="btn" onclick="bgm
 <button class="btn" title="AI 작곡용 프롬프트 복사" onclick="navigator.clipboard.writeText(BGM_PROMPTS['${k}']);this.textContent='복사됨'">프롬프트</button>
 </div>`).join('')}</div></div>`}
 /* ================= TTS (호스트 전용) ================= */
+// 기본: 구글 번역 무료 음성(자연스러운 사람 목소리). 실패하면 브라우저 내장 음성으로 자동 대체.
 const TTS={
-  q:[],busy:false,after:[],
-  whenDone(fn){if(!('speechSynthesis' in window)||(!this.busy&&!this.q.length))return fn();this.after.push(fn)},   // 말이 다 끝나면 실행
+  q:[],busy:false,after:[],cur:null,
+  engine:LS.get('ttsEngine','google'),
+  whenDone(fn){if(!this.busy&&!this.q.length)return fn();this.after.push(fn)},   // 말이 다 끝나면 실행
   rate:LS.get('ttsRate2',0.9),pitch:LS.get('ttsPitch2',0.55),voiceName:LS.get('ttsVoice',''),
-  voices(){return (speechSynthesis.getVoices()||[]).filter(v=>/^ko/i.test(v.lang))},
+  voices(){return ('speechSynthesis' in window?speechSynthesis.getVoices()||[]:[]).filter(v=>/^ko/i.test(v.lang))},
   best(){const vs=this.voices();if(this.voiceName){const v=vs.find(v=>v.name===this.voiceName);if(v)return v}
     const sc=v=>(/InJoon|Hyunsu|Male|남성/i.test(v.name)?6:0)+(/Natural|Neural|Online/i.test(v.name)?4:0)+(/Google/i.test(v.name)?2:0);   // 낮은 남성 목소리 우선
     return vs.sort((a,b)=>sc(b)-sc(a))[0]||null},
-  say(text){setCaption(text);if(!('speechSynthesis' in window))return;this.q.push(text);this.next()},
-  next(){if(this.busy||!this.q.length)return;this.busy=true;
-    const u=new SpeechSynthesisUtterance(this.q.shift());u.lang='ko-KR';u.rate=this.rate;u.pitch=this.pitch;u.volume=1;
+  gUrl(t){return 'https://translate.google.com/translate_tts?ie=UTF-8&tl=ko&client=tw-ob&q='+encodeURIComponent(t.slice(0,190))},
+  load(t){if(this.engine!=='google')return null;const a=document.createElement('audio');a.preload='auto';a.src=this.gUrl(t);try{a.load()}catch{}return a},   // 미리 받아두기
+  say(text){setCaption(text);this.q.push({t:text,a:this.load(text)});this.next()},
+  stop(){this.q=[];this.after=[];if(this.cur){try{this.cur.pause()}catch{}this.cur=null}try{speechSynthesis.cancel()}catch{}this.busy=false},
+  done(){this.busy=false;this.cur=null;if(!this.q.length){Audio.setDuck(false);Audio.wind(false);const a=this.after;this.after=[];a.forEach(f=>{try{f()}catch{}})}setTimeout(()=>this.next(),120)},
+  next(){if(this.busy||!this.q.length)return;this.busy=true;const it=this.q.shift();
+    if(it.a){const a=it.a;let fin=false;const end=ok=>{if(fin)return;fin=true;clearTimeout(to);if(ok)this.done();else{this.cur=null;this.local(it.t)}};
+      const to=setTimeout(()=>end(false),8000);   // 8초 안에 시작 못 하면 내장 음성으로
+      a.playbackRate=this.rate/0.9;a.volume=1;this.cur=a;
+      a.onplaying=()=>{clearTimeout(to);Audio.setDuck(true)};a.onended=()=>end(true);a.onerror=()=>end(false);
+      a.play().catch(()=>end(false));return}
+    this.local(it.t)},
+  local(text){if(!('speechSynthesis' in window)){this.done();return}
+    const u=new SpeechSynthesisUtterance(text);u.lang='ko-KR';u.rate=this.rate;u.pitch=this.pitch;u.volume=1;
     const v=this.best();if(v)u.voice=v;
-    u.onstart=()=>{Audio.setDuck(true)};   // 바람 소리 없음 (모든 단계)
-    const done=()=>{this.busy=false;if(!this.q.length){Audio.setDuck(false);Audio.wind(false);const a=this.after;this.after=[];a.forEach(f=>{try{f()}catch{}})}setTimeout(()=>this.next(),120)};
-    u.onend=done;u.onerror=done;speechSynthesis.speak(u)}
+    u.onstart=()=>{Audio.setDuck(true)};
+    u.onend=()=>this.done();u.onerror=()=>this.done();speechSynthesis.speak(u)}
 };
 if('speechSynthesis' in window)speechSynthesis.onvoiceschanged=()=>{if(!IS_PLAYER&&H.showSettings)renderHost()};
 
@@ -857,7 +870,7 @@ function forceNext(){
   else if(ph==='vote')tallyVotes();else if(ph==='defense')startConfirm();else if(ph==='confirm')resolveConfirm();else if(ph==='voteResult')startNight();
 }
 // 대기실로 돌아가기: 방(PIN)과 입장한 사람은 그대로, 게임만 처음 상태로
-function backToLobby(){clearLater();TTS.q=[];TTS.after=[];try{speechSynthesis.cancel()}catch{}
+function backToLobby(){clearLater();TTS.stop();
   G.players.forEach(p=>{p.alive=true;p.role=null});
   Object.assign(G,{phase:'lobby',round:0,timerEnd:0,...GAME0(),caption:'대기실로 돌아왔습니다. 준비되면 시작하세요.'});
   Audio.playBgm('lobby');commit()}
@@ -1070,8 +1083,9 @@ function settingsHTML(){
   return `<div class="panel p-6 mb-6 grid md:grid-cols-2 gap-8">
     <div class="space-y-4"><div class="eyebrow">VOICE</div>
       <label class="block text-sm">속도 <b>${TTS.rate.toFixed(2)}</b><input type="range" min="0.6" max="1.6" step="0.05" value="${TTS.rate}" class="w-full" oninput="TTS.rate=+this.value;LS.set('ttsRate2',TTS.rate);this.previousElementSibling.textContent=TTS.rate.toFixed(2)"></label>
-      <label class="block text-sm">음높이 <b>${TTS.pitch.toFixed(2)}</b><input type="range" min="0.3" max="1.3" step="0.05" value="${TTS.pitch}" class="w-full" oninput="TTS.pitch=+this.value;LS.set('ttsPitch2',TTS.pitch);this.previousElementSibling.textContent=TTS.pitch.toFixed(2)"></label>
-      <select class="w-full p-2" onchange="TTS.voiceName=this.value;LS.set('ttsVoice',this.value)"><option value="">자동</option>${vs.map(v=>`<option ${TTS.voiceName===v.name?'selected':''}>${esc(v.name)}</option>`).join('')}</select>
+      ${TTS.engine==='google'?'':`<label class="block text-sm">음높이 <b>${TTS.pitch.toFixed(2)}</b><input type="range" min="0.3" max="1.3" step="0.05" value="${TTS.pitch}" class="w-full" oninput="TTS.pitch=+this.value;LS.set('ttsPitch2',TTS.pitch);this.previousElementSibling.textContent=TTS.pitch.toFixed(2)"></label>`}
+      <select class="w-full p-2" onchange="TTS.engine=this.value;LS.set('ttsEngine',this.value);renderHost()"><option value="google" ${TTS.engine==='google'?'selected':''}>구글 음성 (자연스러운 목소리, 인터넷 필요)</option><option value="local" ${TTS.engine!=='google'?'selected':''}>브라우저 내장 음성</option></select>
+      ${TTS.engine==='google'?'':`<select class="w-full p-2" onchange="TTS.voiceName=this.value;LS.set('ttsVoice',this.value)"><option value="">자동</option>${vs.map(v=>`<option ${TTS.voiceName===v.name?'selected':''}>${esc(v.name)}</option>`).join('')}</select>`}
       <button class="btn text-sm" onclick="enableAudio();TTS.say('밤이 되었습니다. 이 중에 마피아가 있습니다.')">[[i:speaker]] 미리듣기</button>
     </div>
     <div class="space-y-4"><div class="eyebrow">SOUND</div>
