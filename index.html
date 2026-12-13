@@ -87,6 +87,7 @@ const ROLE={mafia:{n:'마피아',c:'red',bg:'#3a0f15',e:'[[i:gun]]',d:'밤마다
   undertaker:{n:'장의사',c:'mute',bg:'#16161a',e:'[[i:ghost]]',d:'밤마다 죽은 사람 한 명을 조사해 사인과 범인 한 명을 알아냅니다'},
   witness:{n:'목격자',c:'gold',bg:'#2d2508',e:'[[i:search]]',d:'밤마다 한 명을 지켜봅니다. 그 사람이 습격당하면 마피아 한 명을 목격합니다'}};
 const SPECIALS=['soldier','politician','detective','reporter','bodyguard','sniper','medium','judge','gambler','lovers','terrorist','thief','psychic','vigilante','undertaker','witness','fool','spy','hacker'];   // 특수직 후보
+const MAFIA_MAX=3;   // 마피아 팀(마피아·배신자·스파이·해커) 최대 인원
 const MAFIA_SP=['spy','hacker'];          // 마피아 팀 특수직 (마피아 2명 이상일 때 1명이 바뀜)
 const ONCE=['sniper','vigilante','reporter'];   // 게임 중 1회 능력
 const DEADPICK=['medium','undertaker'];   // 죽은 사람을 고르는 직업
@@ -665,6 +666,7 @@ function startGame(){
   const total=Object.values(G.roles).reduce((a,b)=>a+b,0);
   if(total!==G.players.length)return alert(`직업 수 합계(${total})와 인원(${G.players.length})이 다릅니다.`);
   if(G.roles.mafia<1)return alert('마피아는 최소 1명이어야 합니다.');
+  if(G.roles.mafia+G.roles.traitor>MAFIA_MAX)return alert(`마피아 팀(마피아+배신자)은 최대 ${MAFIA_MAX}명입니다.`);
   const pool=(G.pool||SPECIALS).filter(r=>SPECIALS.includes(r));
   let roles=[];Object.entries(G.roles).forEach(([r,n])=>{if(r!=='special')for(let i=0;i<n;i++)roles.push(r)});
   // 특수직: 켜 둔 후보 중에서 겹치지 않게 뽑음 (연인은 2명이 한 쌍)
@@ -1034,7 +1036,7 @@ function controlsHTML(){
     return `<div class="panel p-5 w-full flex flex-wrap items-center gap-x-8 gap-y-4">
       <div class="flex gap-2">${[4,5,6,7,8].map(n=>`<button class="chip ${G.target===n?'on':''}" onclick="G.target=${n};G.roles={...BAL[${n}]};commit()">${n}인</button>`).join('')}</div>
       <div class="flex flex-wrap gap-x-5 gap-y-3">${ROLE_ORDER.map(r=>`<div class="flex items-center gap-2">${CARD(r)?`<img class="thumb" src="${CARD(r)}" alt="">`:''}<span class="${ROLE[r].c} font-bold" ${r==='special'?'title="군인 또는 정치인 중 랜덤"':''}>${ROLE[r].n}</span>
-        <button class="step" onclick="G.roles.${r}=Math.max(0,G.roles.${r}-1);commit()">−</button><b class="w-4 text-center">${G.roles[r]}</b><button class="step" onclick="G.roles.${r}++;commit()">+</button></div>`).join('')}</div>
+        <button class="step" onclick="G.roles.${r}=Math.max(0,G.roles.${r}-1);commit()">−</button><b class="w-4 text-center">${G.roles[r]}</b><button class="step" ${(r==='mafia'||r==='traitor')&&G.roles.mafia+G.roles.traitor>=MAFIA_MAX?'disabled title="마피아 팀은 최대 3명"':''} onclick="G.roles.${r}++;commit()">+</button></div>`).join('')}</div>
       <div class="w-full"><div class="text-sm mute mb-2">특수직 후보 <span class="text-xs">(누르면 켜고 끔 · 특수직 ${G.roles.special}명이 켜진 직업 중에서 겹치지 않게 랜덤 · 스파이·해커는 마피아 2명 이상일 때 마피아 1명 대신 절반 확률로 등장)</span></div>
         <div class="flex flex-wrap gap-2">${SPECIALS.map(r=>{const on=G.pool.includes(r);return `<button class="chip flex items-center gap-1 ${on?'on':''}" style="${on?'':'opacity:.45'}" title="${roleText(r)}" onclick="G.pool=G.pool.includes('${r}')?G.pool.filter(x=>x!=='${r}'):[...G.pool,'${r}'];commit()"><img class="thumb" style="width:18px;height:25px" src="${CARD(r)}" alt="">${ROLE[r].n}</button>`}).join('')}
           <button class="chip" onclick="G.pool=G.pool.length?[]:[...SPECIALS];commit()">${G.pool.length?'모두 끄기':'모두 켜기'}</button></div></div>
