@@ -549,8 +549,8 @@ const TTS={
     setTimeout(()=>this.next(),150)},
   next(){if(this.busy||!this.q.length)return;this.busy=true;const it=this.q.shift();const tok=++this.tok;
     if(!it.a){this.local(it.t,tok);return}
-    const a=it.a;let started=false;
-    const fail=()=>{if(started||tok!==this.tok)return;clearTimeout(to);this.kill(a);this.cur=null;this.local(it.t,tok)};   // 구글 실패 → 내장 음성 (구글 소리는 완전히 끔)
+    const a=it.a;let started=false,failed=false;
+    const fail=()=>{if(started||failed||tok!==this.tok)return;failed=true;clearTimeout(to);this.kill(a);this.cur=null;this.local(it.t,tok)};   // 구글 실패 → 내장 음성 (구글 소리는 완전히 끔)
     const to=setTimeout(fail,7000);
     a.playbackRate=this.rate/0.95;a.volume=1;this.cur=a;
     a.onplaying=()=>{if(tok!==this.tok){this.kill(a);return}started=true;clearTimeout(to);Audio.setDuck(true)};
