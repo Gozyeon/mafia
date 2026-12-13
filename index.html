@@ -99,7 +99,7 @@ const ROLE_ORDER=['mafia','traitor','police','doctor','special','citizen'];   //
 const R0={mafia:0,traitor:0,police:0,doctor:0,special:0,soldier:0,politician:0,citizen:0};
 // special = 군인/정치인 중 매판 랜덤 1명
 const BAL={4:{...R0,mafia:1,police:1,citizen:2},5:{...R0,mafia:1,police:1,doctor:1,citizen:2},6:{...R0,mafia:2,police:1,doctor:1,citizen:2},
-  7:{...R0,mafia:2,police:1,doctor:1,special:1,citizen:2},8:{...R0,mafia:2,traitor:1,police:1,doctor:1,special:1,citizen:2}};
+  7:{...R0,mafia:2,police:1,doctor:1,citizen:3},8:{...R0,mafia:2,traitor:1,police:1,doctor:1,citizen:3}};   // 특수직은 기본 0명
 const LS={get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 const SS={get:(k,d)=>{try{return JSON.parse(sessionStorage.getItem(k))??d}catch{return d}},set:(k,v)=>{try{sessionStorage.setItem(k,JSON.stringify(v))}catch{}},del:k=>{try{sessionStorage.removeItem(k)}catch{}}};
 
@@ -679,7 +679,7 @@ function startGame(){
   roles=roles.concat(drawn);
   // 마피아가 2명 이상이면 1명이 절반 확률로 스파이/해커로 바뀜
   const msp=pool.filter(r=>MAFIA_SP.includes(r));
-  if(msp.length&&roles.filter(r=>r==='mafia').length>=2&&Math.random()<.5)roles[roles.indexOf('mafia')]=pick(msp);
+  if((G.roles.special||0)>0&&msp.length&&roles.filter(r=>r==='mafia').length>=2&&Math.random()<.5)roles[roles.indexOf('mafia')]=pick(msp);
   roles=shuffle(roles);
   G.players.forEach((p,i)=>{p.role=roles[i];p.alive=true;delete p.left});
   G.noFirst=G.firstDead||null;G.firstDead=null;   // 연속 퍼블 금지: 지난 판에 처음 죽은 사람은 이번 판 첫 희생자로 지목 불가
@@ -1037,9 +1037,9 @@ function controlsHTML(){
       <div class="flex gap-2">${[4,5,6,7,8].map(n=>`<button class="chip ${G.target===n?'on':''}" onclick="G.target=${n};G.roles={...BAL[${n}]};commit()">${n}인</button>`).join('')}</div>
       <div class="flex flex-wrap gap-x-5 gap-y-3">${ROLE_ORDER.map(r=>`<div class="flex items-center gap-2">${CARD(r)?`<img class="thumb" src="${CARD(r)}" alt="">`:''}<span class="${ROLE[r].c} font-bold" ${r==='special'?'title="군인 또는 정치인 중 랜덤"':''}>${ROLE[r].n}</span>
         <button class="step" onclick="G.roles.${r}=Math.max(0,G.roles.${r}-1);commit()">−</button><b class="w-4 text-center">${G.roles[r]}</b><button class="step" ${(r==='mafia'||r==='traitor')&&G.roles.mafia+G.roles.traitor>=MAFIA_MAX?'disabled title="마피아 팀은 최대 3명"':''} onclick="G.roles.${r}++;commit()">+</button></div>`).join('')}</div>
-      <div class="w-full"><div class="text-sm mute mb-2">특수직 후보 <span class="text-xs">(누르면 켜고 끔 · 특수직 ${G.roles.special}명이 켜진 직업 중에서 겹치지 않게 랜덤 · 스파이·해커는 마피아 2명 이상일 때 마피아 1명 대신 절반 확률로 등장)</span></div>
+      ${G.roles.special>0?`      <div class="w-full"><div class="text-sm mute mb-2">특수직 후보 <span class="text-xs">(누르면 켜고 끔 · 특수직 ${G.roles.special}명이 켜진 직업 중에서 겹치지 않게 랜덤 · 스파이·해커는 마피아 2명 이상일 때 마피아 1명 대신 절반 확률로 등장)</span></div>
         <div class="flex flex-wrap gap-2">${SPECIALS.map(r=>{const on=G.pool.includes(r);return `<button class="chip flex items-center gap-1 ${on?'on':''}" style="${on?'':'opacity:.45'}" title="${roleText(r)}" onclick="G.pool=G.pool.includes('${r}')?G.pool.filter(x=>x!=='${r}'):[...G.pool,'${r}'];commit()"><img class="thumb" style="width:18px;height:25px" src="${CARD(r)}" alt="">${ROLE[r].n}</button>`}).join('')}
-          <button class="chip" onclick="G.pool=G.pool.length?[]:[...SPECIALS];commit()">${G.pool.length?'모두 끄기':'모두 켜기'}</button></div></div>
+          <button class="chip" onclick="G.pool=G.pool.length?[]:[...SPECIALS];commit()">${G.pool.length?'모두 끄기':'모두 켜기'}</button></div></div>`:''}
       <label class="flex items-center gap-2 text-sm mute"><input type="checkbox" ${G.noDoubleSelf?'checked':''} onchange="G.noDoubleSelf=this.checked;commit()">의사 연속 자가치료 금지</label>
       <span class="text-sm ${total===G.players.length?'mute':'red'}">${G.players.length}/${total}명</span>
       <button class="btn btn-red ml-auto text-lg px-8" ${G.players.length<4?'disabled':''} onclick="if(Object.values(G.roles).reduce((a,b)=>a+b,0)!==G.players.length){if(!confirm('직업 수 합계와 인원이 달라요. '+G.players.length+'인 기본 구성으로 바꿔서 시작할까요?'))return;G.roles={...(BAL[G.players.length]||G.roles)}}startGame()">[[i:play]] 시작</button></div>`}
